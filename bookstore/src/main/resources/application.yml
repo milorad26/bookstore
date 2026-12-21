@@ -61,6 +61,10 @@ inventory:
 catalog:
   page-size: ${CATALOG_PAGE_SIZE:20}
 
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+
 orders:
   page-size: ${ORDERS_PAGE_SIZE:20}
 

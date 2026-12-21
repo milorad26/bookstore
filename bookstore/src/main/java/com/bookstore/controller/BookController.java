@@ -2,7 +2,9 @@ package com.bookstore.controller;
 
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
+import com.bookstore.dto.AiBookSearchRequest;
 import com.bookstore.service.BookService;
+import com.bookstore.service.AIBookSearchService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -32,6 +34,7 @@ import java.util.Locale;
 public class BookController {
 
     private final BookService bookService;
+    private final AIBookSearchService aiBookSearchService;
     private final MessageSource messageSource;
 
     @Value("${inventory.low-stock-threshold:10}")
@@ -60,6 +63,13 @@ public class BookController {
             @RequestParam(required = false) String author,
             @RequestParam(required = false) String isbn) {
         return ResponseEntity.ok(bookService.getCatalogPage(page, size, title, author, isbn));
+    }
+
+    @Operation(summary = "Search books using a natural-language request")
+    @PostMapping("/ai-search")
+    public ResponseEntity<List<BookDTO>> aiSearch(@Valid @RequestBody AiBookSearchRequest request) {
+        var criteria = aiBookSearchService.extractCriteria(request.query());
+        return ResponseEntity.ok(bookService.searchBooks(criteria));
     }
 
     @Operation(summary = "Get low-stock books", description = "Retrieve books at or below the configured inventory alert threshold")

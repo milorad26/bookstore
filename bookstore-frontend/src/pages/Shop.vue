@@ -41,6 +41,25 @@
       <div class="col-12">
         <div class="card shadow-sm">
           <div class="card-body">
+            <form class="mb-4" @submit.prevent="searchWithAi">
+              <label for="ai-book-search" class="form-label fw-semibold">
+                <i class="bi bi-stars text-primary me-1"></i>{{ t('shop.aiSearch') }}
+              </label>
+              <div class="input-group">
+                <input
+                  id="ai-book-search"
+                  v-model="aiQuery"
+                  type="text"
+                  class="form-control"
+                  :placeholder="t('shop.aiSearchPlaceholder')"
+                  maxlength="500"
+                />
+                <button class="btn btn-primary" type="submit" :disabled="isAiSearching || !aiQuery.trim()">
+                  <span v-if="isAiSearching" class="spinner-border spinner-border-sm me-2" role="status"></span>
+                  <i v-else class="bi bi-stars me-1"></i>{{ isAiSearching ? t('shop.aiSearching') : t('shop.aiSearchButton') }}
+                </button>
+              </div>
+            </form>
             <div class="d-flex justify-content-between align-items-center mb-4">
               <h3 class="card-title mb-0">
                 <i class="bi bi-search"></i> {{ t('shop.searchBooks') }}
@@ -259,7 +278,7 @@
               class="page-link"
               type="button"
               :disabled="currentPage === 0"
-              @click="loadBooks(currentPage - 1)"
+              @click="loadPage(currentPage - 1)"
             >
               {{ t('shop.previousPage') }}
             </button>
@@ -274,7 +293,7 @@
               class="page-link"
               type="button"
               :disabled="currentPage + 1 >= totalPages"
-              @click="loadBooks(currentPage + 1)"
+              @click="loadPage(currentPage + 1)"
             >
               {{ t('shop.nextPage') }}
             </button>
@@ -317,6 +336,9 @@ const activeSearch = ref('')
 const searchTitle = ref('')
 const searchAuthor = ref('')
 const searchIsbn = ref('')
+const aiQuery = ref('')
+const aiResults = ref([])
+const isAiSearching = ref(false)
 const showAlert = ref(false)
 const alertMessage = ref('')
 const alertType = ref('info')
@@ -374,6 +396,7 @@ const setViewMode = async (mode) => {
 }
 
 const loadBooks = async (page = 0) => {
+  aiResults.value = []
   const requestId = ++loadRequestId
   const filters = {
     title: searchTitle.value,
@@ -418,6 +441,7 @@ const searchBooks = async (type) => {
   showAlert.value = false
   viewMode.value = 'all'
   activeSearch.value = type
+  aiResults.value = []
   isSearching.value = true
   try {
     await loadBooks(0)
@@ -433,6 +457,56 @@ const searchBooks = async (type) => {
   }
 }
 
+const loadAiPage = (page = 0) => {
+  const size = 20
+  const start = page * size
+  books.value = aiResults.value.slice(start, start + size)
+  currentPage.value = page
+  pageSize.value = size
+  totalElements.value = aiResults.value.length
+  totalPages.value = Math.ceil(aiResults.value.length / size)
+  booksByCategory.value = groupBooksByCategory(books.value)
+  syncPageToUrl(page)
+}
+
+const loadPage = (page = 0) => {
+  if (aiResults.value.length > 0) {
+    loadAiPage(page)
+  } else {
+    loadBooks(page)
+  }
+}
+
+const searchWithAi = async () => {
+  const query = aiQuery.value.trim()
+  if (!query) return
+
+  clearTimeout(searchDebounceTimer)
+  searchRequestId++
+  const requestId = ++loadRequestId
+  showAlert.value = false
+  viewMode.value = 'all'
+  isSearching.value = false
+  isAiSearching.value = true
+  isLoading.value = true
+  try {
+    const result = await bookService.searchWithAi(query)
+    if (requestId !== loadRequestId) return
+    aiResults.value = result
+    loadAiPage(0)
+    syncPageToUrl(0)
+  } catch (error) {
+    if (requestId === loadRequestId) {
+      showError(localizedError(error, t, 'errors.searchBooks'))
+    }
+  } finally {
+    if (requestId === loadRequestId) {
+      isAiSearching.value = false
+      isLoading.value = false
+    }
+  }
+}
+
 const resetSearch = () => {
   clearTimeout(searchDebounceTimer)
   searchRequestId++
@@ -442,6 +516,9 @@ const resetSearch = () => {
   searchTitle.value = ''
   searchAuthor.value = ''
   searchIsbn.value = ''
+  aiQuery.value = ''
+  aiResults.value = []
+  isAiSearching.value = false
   activeSearch.value = ''
   viewMode.value = 'all' // Reset to All Books view
   loadBooks(0)

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Optional;
+import java.math.BigDecimal;
 import jakarta.persistence.criteria.Predicate;
 
 @Repository
@@ -35,6 +36,35 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
             if (isbn != null && !isbn.isBlank()) {
                 predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("isbn")),
                         "%" + isbn.trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+        return findAll(specification, pageable);
+    }
+
+    default Page<Book> searchBooksByCriteria(List<String> keywords, String category,
+                                             BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
+        Specification<Book> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (keywords != null) {
+                for (String keyword : keywords) {
+                    String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
+                    predicates.add(criteriaBuilder.or(
+                            criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("title")), pattern),
+                            criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("author")), pattern),
+                            criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("description")), pattern),
+                            criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("category")), pattern)));
+                }
+            }
+            if (category != null && !category.isBlank()) {
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("category")),
+                        "%" + category.toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (minPrice != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("price"), minPrice));
+            }
+            if (maxPrice != null) {
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("price"), maxPrice));
             }
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };

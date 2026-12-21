@@ -2,6 +2,7 @@ package com.bookstore.service;
 
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
+import com.bookstore.dto.AiBookSearchCriteria;
 import com.bookstore.exception.CatalogPageNotFoundException;
 import com.bookstore.model.Book;
 import com.bookstore.repository.BookRepository;
@@ -34,6 +35,26 @@ public class BookService {
                 .map(this::convertToDTO)
                 .toList();
     }
+
+        public List<BookDTO> searchBooks(AiBookSearchCriteria criteria) {
+        List<String> keywords = criteria.keywords() == null ? List.of()
+            : criteria.keywords().stream()
+                .filter(keyword -> keyword != null && !keyword.isBlank())
+                .map(String::trim)
+                .limit(8)
+                .toList();
+        String category = criteria.category() == null || criteria.category().isBlank()
+            ? null : criteria.category().trim();
+        var pageable = PageRequest.of(0, 50,
+            Sort.by("title").ascending().and(Sort.by("id").ascending()));
+        var page = bookRepository.searchBooksByCriteria(keywords, category,
+            criteria.minPrice(), criteria.maxPrice(), pageable);
+        if (page.isEmpty() && category != null) {
+            page = bookRepository.searchBooksByCriteria(keywords, null,
+                criteria.minPrice(), criteria.maxPrice(), pageable);
+        }
+        return page.getContent().stream().map(this::convertToDTO).toList();
+        }
 
     public BookPageDTO getCatalogPage(int page, Integer requestedSize) {
         return getCatalogPage(page, requestedSize, null, null, null);

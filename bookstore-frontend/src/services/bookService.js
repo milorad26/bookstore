@@ -27,6 +27,15 @@ export const bookService = {
     return books
   },
 
+  searchWithAi: async (query) => {
+    try {
+      const response = await apiClient.post('/books/ai-search', { query })
+      return response.data
+    } catch (error) {
+      throw parseError(error)
+    }
+  },
+
   getBookById: async (id) => {
     try {
       const response = await apiClient.get(`/books/${id}`)

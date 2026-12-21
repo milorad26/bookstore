@@ -119,6 +119,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/books/low-stock").hasAnyRole(ROLE_ADMIN, ROLE_SUPER_USER)
                 .requestMatchers(HttpMethod.GET, "/api/books/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/books").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/books/ai-search").permitAll()
                 // Only ADMIN can create, update, delete books
                 .requestMatchers(HttpMethod.POST, BOOKS_API_PATTERN).hasRole(ROLE_ADMIN)
                 .requestMatchers(HttpMethod.PUT, BOOKS_API_PATTERN).hasRole(ROLE_ADMIN)

@@ -2,11 +2,13 @@ package com.bookstore.controller;
 
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
+import com.bookstore.dto.AiBookSearchCriteria;
 import com.bookstore.exception.CatalogPageNotFoundException;
 import com.bookstore.exception.ResourceNotFoundException;
 import com.bookstore.security.CustomUserDetailsService;
 import com.bookstore.security.JwtUtil;
 import com.bookstore.service.BookService;
+import com.bookstore.service.AIBookSearchService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,10 +18,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +44,9 @@ class BookControllerTest {
 
     @MockBean
     private BookService bookService;
+
+    @MockBean
+    private AIBookSearchService aiBookSearchService;
 
     @MockBean
     private JwtUtil jwtUtil;
@@ -102,6 +109,36 @@ class BookControllerTest {
                 .andExpect(jsonPath("$.totalPages", is(1)));
 
         verify(bookService).getCatalogPage(1, null, null, null, null);
+    }
+
+    @Test
+    void aiSearch_shouldExtractCriteriaAndReturnMatchingBooks() throws Exception {
+        when(aiBookSearchService.extractCriteria("mystery under $20"))
+                .thenReturn(new AiBookSearchCriteria(List.of("mystery"), "Mystery", null, new BigDecimal("20")));
+        when(bookService.searchBooks(any(AiBookSearchCriteria.class))).thenReturn(List.of(testBookDTO1));
+
+        mockMvc.perform(post("/api/books/ai-search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("query", "mystery under $20"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id", is(1)));
+
+        verify(aiBookSearchService).extractCriteria("mystery under $20");
+    }
+
+    @Test
+    void aiSearch_shouldPreserveServiceUnavailableStatus() throws Exception {
+        when(aiBookSearchService.extractCriteria("mystery under $20"))
+                .thenThrow(new ResponseStatusException(
+                        org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                        "AI search is temporarily busy. Please try again shortly."));
+
+        mockMvc.perform(post("/api/books/ai-search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("query", "mystery under $20"))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code", is(503)))
+                .andExpect(jsonPath("$.message", containsString("temporarily busy")));
     }
 
     @Test
