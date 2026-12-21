@@ -10,6 +10,7 @@ import com.bookstore.service.LoginAttemptService;
 import com.bookstore.service.PasswordResetService;
 import com.bookstore.service.TurnstileCaptchaService;
 import com.bookstore.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Date;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,6 +93,22 @@ class AuthControllerTest {
         assertThrows(ResponseStatusException.class, () -> controller.register(request));
 
         verifyNoInteractions(userService, emailService, jwtUtil);
+    }
+
+    @Test
+    void refreshRejectsSessionPastItsAbsoluteExpiration() {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(refreshTokenCookieService.getRefreshToken(request)).thenReturn(Optional.of("legacy-refresh-token"));
+        when(jwtUtil.isRefreshToken("legacy-refresh-token")).thenReturn(true);
+        when(jwtUtil.extractSessionExpiration("legacy-refresh-token"))
+                .thenReturn(new Date(System.currentTimeMillis() - 1_000));
+        when(refreshTokenCookieService.createClearRefreshTokenCookieHeader()).thenReturn("refreshToken=; Max-Age=0");
+
+        var response = controller.refresh(request);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        verify(jwtUtil).revokeTokenOrThrow("legacy-refresh-token");
+        verifyNoInteractions(userService);
     }
 
     @Test

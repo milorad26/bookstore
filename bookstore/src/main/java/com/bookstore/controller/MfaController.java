@@ -19,6 +19,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -188,8 +189,9 @@ public class MfaController {
                         .orElseThrow(() -> new RuntimeException("User not found"));
                 
                 // Generate final JWT token after successful MFA verification
-                String token = jwtUtil.generateToken(user.getUsername(), user.getId());
                 String refreshToken = jwtUtil.generateRefreshToken(user.getId());
+                Date sessionExpiresAt = jwtUtil.extractSessionExpiration(refreshToken);
+                String token = jwtUtil.generateToken(user.getUsername(), user.getId(), sessionExpiresAt);
                 jwtUtil.revokeToken(mfaToken);
                 
                 Map<String, Object> response = new HashMap<>();

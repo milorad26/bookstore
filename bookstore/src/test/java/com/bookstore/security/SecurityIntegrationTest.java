@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Date;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -82,6 +84,7 @@ class SecurityIntegrationTest {
         user.setLastName("User");
         User savedUser = userRepository.save(user);
         String originalRefreshToken = jwtUtil.generateRefreshToken(savedUser.getId());
+        Date originalSessionDeadline = jwtUtil.extractSessionExpiration(originalRefreshToken);
 
         MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new Cookie(RefreshTokenCookieService.COOKIE_NAME, originalRefreshToken)))
@@ -96,6 +99,7 @@ class SecurityIntegrationTest {
                 newRefreshCookie.indexOf(';'));
         assertNotEquals(originalRefreshToken, rotatedRefreshToken);
         assertTrue(jwtUtil.isRefreshToken(rotatedRefreshToken));
+        assertTrue(jwtUtil.extractSessionExpiration(rotatedRefreshToken).after(originalSessionDeadline));
 
         mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new Cookie(RefreshTokenCookieService.COOKIE_NAME, originalRefreshToken)))

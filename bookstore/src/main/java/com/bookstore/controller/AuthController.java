@@ -36,6 +36,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -116,8 +117,9 @@ public class AuthController {
             }
 
             // No MFA - return final token
-            String token = jwtUtil.generateToken(user.getUsername(), user.getId());
             String refreshToken = jwtUtil.generateRefreshToken(user.getId());
+            Date sessionExpiresAt = jwtUtil.extractSessionExpiration(refreshToken);
+            String token = jwtUtil.generateToken(user.getUsername(), user.getId(), sessionExpiresAt);
 
             LoginResponse response = LoginResponse.builder()
                     .token(token)
@@ -178,6 +180,18 @@ public class AuthController {
                             "Unauthorized"));
         }
 
+        Date currentSessionExpiresAt = jwtUtil.extractSessionExpiration(refreshToken.get());
+        if (currentSessionExpiresAt == null || !currentSessionExpiresAt.after(new Date())) {
+            jwtUtil.revokeTokenOrThrow(refreshToken.get());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .header("Set-Cookie", refreshTokenCookieService.createClearRefreshTokenCookieHeader())
+                    .cacheControl(org.springframework.http.CacheControl.noStore())
+                    .body(new ErrorResponse(
+                            HttpStatus.UNAUTHORIZED.value(),
+                            "The session has expired. Please log in again.",
+                            "Unauthorized"));
+        }
+
         Long userId = jwtUtil.extractUserId(refreshToken.get());
         User user = userService.findById(userId)
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getEnabled()))
@@ -194,8 +208,9 @@ public class AuthController {
         }
 
         jwtUtil.revokeTokenOrThrow(refreshToken.get());
-        String accessToken = jwtUtil.generateToken(user.getUsername(), user.getId());
-        String rotatedRefreshToken = jwtUtil.generateRefreshToken(user.getId());
+        Date sessionExpiresAt = jwtUtil.createSessionExpiration();
+        String accessToken = jwtUtil.generateToken(user.getUsername(), user.getId(), sessionExpiresAt);
+        String rotatedRefreshToken = jwtUtil.generateRefreshToken(user.getId(), sessionExpiresAt);
         LoginResponse response = LoginResponse.builder()
                 .token(accessToken)
                 .type("Bearer")
@@ -265,8 +280,9 @@ public class AuthController {
             loginUrl
         );
 
-        String token = jwtUtil.generateToken(savedUser.getUsername(), savedUser.getId());
         String refreshToken = jwtUtil.generateRefreshToken(savedUser.getId());
+        Date sessionExpiresAt = jwtUtil.extractSessionExpiration(refreshToken);
+        String token = jwtUtil.generateToken(savedUser.getUsername(), savedUser.getId(), sessionExpiresAt);
 
         LoginResponse response = LoginResponse.builder()
                 .token(token)
