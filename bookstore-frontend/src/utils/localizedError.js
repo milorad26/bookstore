@@ -10,7 +10,8 @@ export function localizedError(error, t, fallbackKey = 'errors.requestFailed') {
   if (error?.response?.data?.code === 'PAYMENT_NOT_CONFIGURED') {
     return t('errors.paymentNotConfigured')
   }
-  const key = statusKeys[error?.response?.status]
-    || (error?.response?.status >= 500 ? 'errors.server' : fallbackKey)
+  const status = error?.response?.status ?? error?.status
+  const key = statusKeys[status]
+    || (status >= 500 ? 'errors.server' : fallbackKey)
   return t(key)
 }

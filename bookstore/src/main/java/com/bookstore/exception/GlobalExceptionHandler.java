@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -143,6 +144,14 @@ public ResponseEntity<ErrorResponse> handleTypeMismatch(
             "Internal Server Error"
         );
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        String message = Objects.requireNonNullElse(ex.getReason(), status.getReasonPhrase());
+        ErrorResponse error = new ErrorResponse(status.value(), message, status.getReasonPhrase());
+        return ResponseEntity.status(status).body(error);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
