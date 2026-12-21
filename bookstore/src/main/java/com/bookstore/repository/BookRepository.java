@@ -46,14 +46,21 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
                                              BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
         Specification<Book> specification = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
-            if (keywords != null) {
+            if (keywords != null && !keywords.isEmpty()) {
+                List<Predicate> keywordPredicates = new ArrayList<>();
                 for (String keyword : keywords) {
-                    String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
-                    predicates.add(criteriaBuilder.or(
+                    if (keyword == null || keyword.isBlank()) {
+                        continue;
+                    }
+                    String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+                    keywordPredicates.add(criteriaBuilder.or(
                             criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("title")), pattern),
                             criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("author")), pattern),
                             criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("description")), pattern),
                             criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("category")), pattern)));
+                }
+                if (!keywordPredicates.isEmpty()) {
+                    predicates.add(criteriaBuilder.or(keywordPredicates.toArray(Predicate[]::new)));
                 }
             }
             if (category != null && !category.isBlank()) {
