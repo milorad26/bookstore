@@ -121,7 +121,7 @@ You can customize these settings in `application.yml`:
 jwt:
   secret: ${JWT_SECRET:your-secret-key-here}
   expiration: 900000  # 15 minutes
-  refresh-expiration: 604800000  # 7 days
+  refresh-expiration: 900000  # 15 minutes
   issuer: virtual-bookstore
 ```
 
@@ -199,14 +199,17 @@ Returned when the user doesn't have permission to access the resource:
 
 ## Token Expiration
 
-Access tokens expire after 15 minutes. The frontend automatically uses the
-HttpOnly refresh cookie to obtain a new access token and rotates the refresh
-cookie. Refresh tokens expire after 7 days and are single-use: the previous
-refresh token is revoked whenever it is exchanged.
+A session expires after 15 minutes without user activity. The frontend tracks
+activity and clears expired credentials when the app starts, so closing the app
+does not pause the inactivity timer. While the user remains active, the frontend
+periodically rotates the refresh token. Each rotation resets the 15-minute
+inactivity deadline; refresh tokens are single-use and the previous token is
+revoked when exchanged. Tokens issued before the inactivity-deadline claim was
+introduced are rejected and require a fresh login.
 
-`POST /api/auth/refresh` rotates the refresh cookie and returns a new access
-token. `POST /api/auth/logout` revokes the current refresh and access tokens and
-clears the cookie. The refresh cookie is `HttpOnly`, `SameSite=Strict`, and
+`POST /api/auth/refresh` rotates the refresh cookie and extends the inactivity
+deadline. `POST /api/auth/logout` revokes the current refresh and access tokens
+and clears the cookie. The refresh cookie is `HttpOnly`, `SameSite=Strict`, and
 `Secure` by default in non-local profiles. Local development disables `Secure`;
 set `JWT_REFRESH_COOKIE_SECURE=true` when serving over HTTPS.
 

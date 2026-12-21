@@ -25,11 +25,10 @@ export function decodeToken(token) {
  */
 export function isTokenExpired(token) {
   const decoded = decodeToken(token)
-  if (!decoded || !decoded.exp) return true
+  if (!decoded || !decoded.exp || !Number.isFinite(decoded.session_expires_at)) return true
   
-  // exp is in seconds, Date.now() is in milliseconds
-  const currentTime = Date.now() / 1000
-  return decoded.exp < currentTime
+  const now = Date.now()
+  return decoded.exp * 1000 <= now || decoded.session_expires_at <= now
 }
 
 /**
@@ -39,7 +38,7 @@ export function isTokenExpired(token) {
  */
 export function getTokenExpiration(token) {
   const decoded = decodeToken(token)
-  if (!decoded || !decoded.exp) return null
+  if (!decoded || !decoded.exp || !Number.isFinite(decoded.session_expires_at)) return null
   
-  return decoded.exp * 1000 // Convert to milliseconds
+  return Math.min(decoded.exp * 1000, decoded.session_expires_at)
 }

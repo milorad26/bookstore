@@ -29,6 +29,7 @@ import java.util.Base64;
 public class JwtUtil {
 
     private static final String TOKEN_TYPE_CLAIM = "token_type";
+    private static final String SESSION_EXPIRATION_CLAIM = "session_expires_at";
     private static final String ACCESS_TOKEN = "access";
     private static final String REFRESH_TOKEN = "refresh";
     private static final String MFA_TOKEN = "mfa";
@@ -80,10 +81,17 @@ public class JwtUtil {
     }
 
     public String generateToken(String username, Long userId) {
+        return generateToken(username, userId, new Date(System.currentTimeMillis() + expiration));
+    }
+
+    public String generateToken(String username, Long userId, Date sessionExpiresAt) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(TOKEN_TYPE_CLAIM, ACCESS_TOKEN);
+        claims.put(SESSION_EXPIRATION_CLAIM, sessionExpiresAt.getTime());
         // Use userId as subject to avoid exposing username in JWT payload
-        return createToken(claims, userId.toString());
+        long accessExpiration = System.currentTimeMillis() + expiration;
+        Date tokenExpiresAt = new Date(Math.min(sessionExpiresAt.getTime(), accessExpiration));
+        return createToken(claims, userId.toString(), tokenExpiresAt);
     }
 
     public String generateMfaToken(Long userId) {
@@ -93,10 +101,25 @@ public class JwtUtil {
     }
 
     public String generateRefreshToken(Long userId) {
+        return generateRefreshToken(userId, createSessionExpiration());
+    }
+
+    public String generateRefreshToken(Long userId, Date sessionExpiresAt) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(TOKEN_TYPE_CLAIM, REFRESH_TOKEN);
+        claims.put(SESSION_EXPIRATION_CLAIM, sessionExpiresAt.getTime());
         claims.put("jti", UUID.randomUUID().toString());
-        return createToken(claims, userId.toString(), refreshExpiration);
+        return createToken(claims, userId.toString(), sessionExpiresAt);
+    }
+
+    public Date createSessionExpiration() {
+        return new Date(System.currentTimeMillis() + Math.min(expiration, refreshExpiration));
+    }
+
+    public Date extractSessionExpiration(String token) {
+        Claims claims = extractAllClaims(token);
+        Object sessionExpiresAt = claims.get(SESSION_EXPIRATION_CLAIM);
+        return sessionExpiresAt instanceof Number value ? new Date(value.longValue()) : null;
     }
 
     public String generatePasswordResetToken(Long userId, String encodedPassword) {
@@ -149,7 +172,9 @@ public class JwtUtil {
 
     public boolean isAccessToken(String token) {
         try {
-            return ACCESS_TOKEN.equals(extractAllClaims(token).get(TOKEN_TYPE_CLAIM, String.class))
+            Claims claims = extractAllClaims(token);
+            return ACCESS_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))
+                    && hasActiveSession(claims)
                     && Boolean.TRUE.equals(validateToken(token));
         } catch (Exception e) {
             return false;
@@ -158,11 +183,18 @@ public class JwtUtil {
 
     public boolean isRefreshToken(String token) {
         try {
-            return REFRESH_TOKEN.equals(extractAllClaims(token).get(TOKEN_TYPE_CLAIM, String.class))
+            Claims claims = extractAllClaims(token);
+            return REFRESH_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))
+                    && hasActiveSession(claims)
                     && Boolean.TRUE.equals(validateToken(token));
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private boolean hasActiveSession(Claims claims) {
+        Object sessionExpiresAt = claims.get(SESSION_EXPIRATION_CLAIM);
+        return sessionExpiresAt instanceof Number value && value.longValue() > System.currentTimeMillis();
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
@@ -173,6 +205,11 @@ public class JwtUtil {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + tokenExpiration);
 
+        return createToken(claims, subject, expiryDate);
+    }
+
+    private String createToken(Map<String, Object> claims, String subject, Date expiryDate) {
+        Date now = new Date();
         return Jwts.builder()
                 .claims(claims)
                 .subject(subject)

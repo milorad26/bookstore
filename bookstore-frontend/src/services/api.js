@@ -13,33 +13,9 @@ const apiClient = axios.create({
   }
 })
 
-let refreshRequest = null
-
 const isPublicEndpoint = (url) => url?.includes('/auth/') || url?.includes('/contact')
 
-const refreshAccessToken = () => {
-  if (!refreshRequest) {
-    refreshRequest = axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
-      .then((response) => {
-        if (!response.data?.token) {
-          throw new Error('Refresh response did not include an access token')
-        }
-        useAuthStore().setToken(response.data.token)
-        return response.data.token
-      })
-      .catch((error) => {
-        useAuthStore().logout({ revokeServer: false })
-        if (window.location.pathname !== '/auth/login') {
-          window.location.replace('/auth/login')
-        }
-        throw error
-      })
-      .finally(() => {
-        refreshRequest = null
-      })
-  }
-  return refreshRequest
-}
+const refreshAccessToken = () => useAuthStore().refreshSession()
 
 // Add token and language to requests
 apiClient.interceptors.request.use(async (config) => {
