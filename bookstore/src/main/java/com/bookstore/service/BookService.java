@@ -53,13 +53,18 @@ public class BookService {
 
     public AiBookSearchResponse searchBooks(AiBookSearchCriteria criteria) {
         List<String> catalogCategories = bookRepository.findDistinctCategories();
+        List<String> catalogAuthors = bookRepository.findDistinctAuthors();
         AiBookSearchCriteria normalized = normalizeAiCriteria(criteria,
-                catalogCategories == null ? List.of() : catalogCategories);
+                catalogCategories == null ? List.of() : catalogCategories,
+                catalogAuthors == null ? List.of() : catalogAuthors);
         var pageable = PageRequest.of(0, 50,
                 Sort.by("title").ascending().and(Sort.by("id").ascending()));
         List<Book> exactMatches = searchByCriteria(normalized, pageable).getContent();
         if (!exactMatches.isEmpty()) {
             return new AiBookSearchResponse(toAiResults(exactMatches, normalized), List.of());
+        }
+        if (normalized.title() != null) {
+            return new AiBookSearchResponse(List.of(), List.of());
         }
 
         Map<Long, Book> alternatives = new LinkedHashMap<>();
@@ -86,7 +91,7 @@ public class BookService {
     private org.springframework.data.domain.Page<Book> searchByCriteria(
             AiBookSearchCriteria criteria, org.springframework.data.domain.Pageable pageable) {
         return bookRepository.searchBooksByCriteria(
-                criteria.keywords(), criteria.category(),
+                criteria.keywords(), criteria.title(), criteria.author(), criteria.category(),
                 criteria.minPrice(), criteria.minPriceIsInclusive(),
                 criteria.maxPrice(), criteria.maxPriceIsInclusive(),
                 criteria.inStockOnly(), pageable);
@@ -94,7 +99,7 @@ public class BookService {
 
     private AiBookSearchCriteria withSoftCriteria(
             AiBookSearchCriteria criteria, List<String> keywords, String category) {
-        return new AiBookSearchCriteria(keywords, category,
+        return new AiBookSearchCriteria(keywords, criteria.title(), criteria.author(), category,
                 criteria.minPrice(), criteria.maxPrice(),
                 criteria.minPriceInclusive(), criteria.maxPriceInclusive(), criteria.inStockOnly());
     }
@@ -118,6 +123,12 @@ public class BookService {
                         || containsIgnoreCase(book.getCategory(), keyword))) {
             matched.add("keywords");
         }
+        if (criteria.title() != null && containsIgnoreCase(book.getTitle(), criteria.title())) {
+            matched.add("title");
+        }
+        if (criteria.author() != null && containsIgnoreCase(book.getAuthor(), criteria.author())) {
+            matched.add("author");
+        }
         if (criteria.category() != null
                 && containsIgnoreCase(book.getCategory(), criteria.category())) {
             matched.add("category");
@@ -136,7 +147,8 @@ public class BookService {
                 && value.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
     }
 
-    private AiBookSearchCriteria normalizeAiCriteria(AiBookSearchCriteria criteria, List<String> categories) {
+    private AiBookSearchCriteria normalizeAiCriteria(
+            AiBookSearchCriteria criteria, List<String> categories, List<String> authors) {
         List<String> keywords = criteria.keywords() == null ? List.of()
                 : criteria.keywords().stream()
                         .filter(keyword -> keyword != null && !keyword.isBlank())
@@ -145,8 +157,21 @@ public class BookService {
                         .toList();
         String category = criteria.category() == null || criteria.category().isBlank()
                 ? null : normalizeGenreTerm(criteria.category(), categories);
-        return new AiBookSearchCriteria(keywords, category, criteria.minPrice(), criteria.maxPrice(),
+        String title = criteria.title() == null || criteria.title().isBlank() ? null : criteria.title().trim();
+        String author = normalizeAuthor(criteria.author(), authors);
+        return new AiBookSearchCriteria(keywords, title, author, category, criteria.minPrice(), criteria.maxPrice(),
                 criteria.minPriceInclusive(), criteria.maxPriceInclusive(), criteria.inStockOnly());
+    }
+
+    private String normalizeAuthor(String requestedAuthor, List<String> authors) {
+        if (requestedAuthor == null || requestedAuthor.isBlank()) {
+            return null;
+        }
+        String normalizedRequest = normalizeText(requestedAuthor);
+        return authors.stream()
+                .filter(catalogAuthor -> isOneEditApart(normalizedRequest, normalizeText(catalogAuthor)))
+                .findFirst()
+                .orElse(requestedAuthor.trim());
     }
 
     private String normalizeGenreTerm(String value, List<String> categories) {

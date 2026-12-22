@@ -5,6 +5,8 @@ import java.util.List;
 
 public record AiBookSearchCriteria(
         List<String> keywords,
+        String title,
+        String author,
         String category,
         BigDecimal minPrice,
         BigDecimal maxPrice,

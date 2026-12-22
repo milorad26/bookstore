@@ -574,6 +574,8 @@ const formatPrice = (price) => {
 const aiCriterionLabel = (criterion) => {
   const labels = {
     keywords: 'shop.aiMatchKeywords',
+    title: 'shop.aiMatchTitle',
+    author: 'shop.aiMatchAuthor',
     category: 'shop.aiMatchCategory',
     price: 'shop.aiMatchPrice',
     availability: 'shop.aiMatchAvailability'
