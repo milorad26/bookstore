@@ -146,6 +146,12 @@
       @close="showAlert = false"
     />
 
+    <div v-if="aiSearchActive && !isLoading" class="alert alert-info" role="status" aria-live="polite">
+      <template v-if="aiUsedAlternatives">{{ t('shop.aiAlternativeIntro') }}</template>
+      <template v-else-if="aiNoAlternatives">{{ t('shop.aiNoMatches') }}</template>
+      <template v-else>{{ t('shop.aiExactMatches', { count: totalElements }) }}</template>
+    </div>
+
     <!-- Loading State -->
     <div v-if="isLoading" class="text-center">
       <div class="spinner-border" role="status">
@@ -199,6 +205,13 @@
                 class="book-title-link"
               >{{ book.title }}</router-link>
             </h5>
+            <div v-if="aiSearchActive && aiMatchCriteria[book.id]?.length" class="d-flex flex-wrap gap-1 mb-2">
+              <span
+                v-for="criterion in aiMatchCriteria[book.id]"
+                :key="criterion"
+                class="badge bg-light text-dark border"
+              >{{ aiCriterionLabel(criterion) }}</span>
+            </div>
             <p class="card-text text-muted">
               <i class="bi bi-person"></i> {{ book.author }}
             </p>
@@ -259,7 +272,7 @@
     <!-- Empty State -->
     <div v-else class="text-center py-5">
       <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
-      <h4 class="mt-3">{{ t('shop.noBooksFound') }}</h4>
+      <h4 class="mt-3">{{ aiSearchActive && aiNoAlternatives ? t('shop.aiNoMatches') : t('shop.noBooksFound') }}</h4>
       <p class="text-muted">{{ t('shop.adjustSearch') }}</p>
     </div>
 
@@ -338,6 +351,10 @@ const searchAuthor = ref('')
 const searchIsbn = ref('')
 const aiQuery = ref('')
 const aiResults = ref([])
+const aiMatchCriteria = ref({})
+const aiSearchActive = ref(false)
+const aiUsedAlternatives = ref(false)
+const aiNoAlternatives = ref(false)
 const isAiSearching = ref(false)
 const showAlert = ref(false)
 const alertMessage = ref('')
@@ -374,6 +391,11 @@ const groupBooksByCategory = (catalogBooks) => catalogBooks.reduce((groups, book
 const setViewMode = async (mode) => {
   viewMode.value = mode
   if (mode !== 'categories') return
+  aiResults.value = []
+  aiMatchCriteria.value = {}
+  aiSearchActive.value = false
+  aiUsedAlternatives.value = false
+  aiNoAlternatives.value = false
 
   const requestId = ++loadRequestId
   const filters = {
@@ -397,6 +419,10 @@ const setViewMode = async (mode) => {
 
 const loadBooks = async (page = 0) => {
   aiResults.value = []
+  aiMatchCriteria.value = {}
+  aiSearchActive.value = false
+  aiUsedAlternatives.value = false
+  aiNoAlternatives.value = false
   const requestId = ++loadRequestId
   const filters = {
     title: searchTitle.value,
@@ -442,6 +468,10 @@ const searchBooks = async (type) => {
   viewMode.value = 'all'
   activeSearch.value = type
   aiResults.value = []
+  aiMatchCriteria.value = {}
+  aiSearchActive.value = false
+  aiUsedAlternatives.value = false
+  aiNoAlternatives.value = false
   isSearching.value = true
   try {
     await loadBooks(0)
@@ -492,7 +522,16 @@ const searchWithAi = async () => {
   try {
     const result = await bookService.searchWithAi(query)
     if (requestId !== loadRequestId) return
-    aiResults.value = result
+    const matches = result.exactMatches || []
+    const alternatives = result.alternatives || []
+    const displayedResults = matches.length > 0 ? matches : alternatives
+    aiResults.value = displayedResults.map(item => item.book)
+    aiMatchCriteria.value = Object.fromEntries(
+      displayedResults.map(item => [item.book.id, item.matchedCriteria || []])
+    )
+    aiSearchActive.value = true
+    aiUsedAlternatives.value = matches.length === 0 && alternatives.length > 0
+    aiNoAlternatives.value = matches.length === 0 && alternatives.length === 0
     loadAiPage(0)
     syncPageToUrl(0)
   } catch (error) {
@@ -518,6 +557,10 @@ const resetSearch = () => {
   searchIsbn.value = ''
   aiQuery.value = ''
   aiResults.value = []
+  aiMatchCriteria.value = {}
+  aiSearchActive.value = false
+  aiUsedAlternatives.value = false
+  aiNoAlternatives.value = false
   isAiSearching.value = false
   activeSearch.value = ''
   viewMode.value = 'all' // Reset to All Books view
@@ -526,6 +569,16 @@ const resetSearch = () => {
 
 const formatPrice = (price) => {
   return parseFloat(price).toFixed(2)
+}
+
+const aiCriterionLabel = (criterion) => {
+  const labels = {
+    keywords: 'shop.aiMatchKeywords',
+    category: 'shop.aiMatchCategory',
+    price: 'shop.aiMatchPrice',
+    availability: 'shop.aiMatchAvailability'
+  }
+  return labels[criterion] ? t(labels[criterion]) : criterion
 }
 
 const getBookCoverUrl = (isbn) => {

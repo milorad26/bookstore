@@ -3,6 +3,8 @@ package com.bookstore.service;
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
 import com.bookstore.dto.AiBookSearchCriteria;
+import com.bookstore.dto.AiBookSearchResponse;
+import com.bookstore.dto.AiBookSearchResult;
 import com.bookstore.exception.CatalogPageNotFoundException;
 import com.bookstore.model.Book;
 import com.bookstore.repository.BookRepository;
@@ -17,12 +19,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.bookstore.exception.ResourceNotFoundException;
 import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class BookService {
+
+    private static final Map<String, String> GENRE_SYNONYMS = Map.ofEntries(
+            Map.entry("mysteries", "mystery"),
+            Map.entry("detective", "mystery"),
+            Map.entry("detective stories", "mystery"),
+            Map.entry("sci fi", "science fiction"),
+            Map.entry("scifi", "science fiction"),
+            Map.entry("space fiction", "science fiction"),
+            Map.entry("romantic fiction", "romance"),
+            Map.entry("kids books", "children"));
 
     private final BookRepository bookRepository;
     private final MessageSource messageSource;
@@ -36,25 +51,154 @@ public class BookService {
                 .toList();
     }
 
-        public List<BookDTO> searchBooks(AiBookSearchCriteria criteria) {
-        List<String> keywords = criteria.keywords() == null ? List.of()
-            : criteria.keywords().stream()
-                .filter(keyword -> keyword != null && !keyword.isBlank())
-                .map(String::trim)
-                .limit(8)
-                .toList();
-        String category = criteria.category() == null || criteria.category().isBlank()
-            ? null : criteria.category().trim();
+    public AiBookSearchResponse searchBooks(AiBookSearchCriteria criteria) {
+        List<String> catalogCategories = bookRepository.findDistinctCategories();
+        AiBookSearchCriteria normalized = normalizeAiCriteria(criteria,
+                catalogCategories == null ? List.of() : catalogCategories);
         var pageable = PageRequest.of(0, 50,
-            Sort.by("title").ascending().and(Sort.by("id").ascending()));
-        var page = bookRepository.searchBooksByCriteria(keywords, category,
-            criteria.minPrice(), criteria.maxPrice(), pageable);
-        if (page.isEmpty() && category != null) {
-            page = bookRepository.searchBooksByCriteria(keywords, null,
-                criteria.minPrice(), criteria.maxPrice(), pageable);
+                Sort.by("title").ascending().and(Sort.by("id").ascending()));
+        List<Book> exactMatches = searchByCriteria(normalized, pageable).getContent();
+        if (!exactMatches.isEmpty()) {
+            return new AiBookSearchResponse(toAiResults(exactMatches, normalized), List.of());
         }
-        return page.getContent().stream().map(this::convertToDTO).toList();
+
+        Map<Long, Book> alternatives = new LinkedHashMap<>();
+        if (normalized.category() != null) {
+            addBooks(alternatives, searchByCriteria(withSoftCriteria(normalized, List.of(), normalized.category()),
+                    pageable).getContent());
         }
+        if (!normalized.keywords().isEmpty()) {
+            addBooks(alternatives, searchByCriteria(withSoftCriteria(normalized, normalized.keywords(), null),
+                    pageable).getContent());
+        }
+        boolean hasHardConstraints = normalized.minPrice() != null
+                || normalized.maxPrice() != null || normalized.inStockOnly() != null;
+        if (alternatives.isEmpty() && hasHardConstraints
+                && (!normalized.keywords().isEmpty() || normalized.category() != null)) {
+            addBooks(alternatives, searchByCriteria(withSoftCriteria(normalized, List.of(), null),
+                    pageable).getContent());
+        }
+
+        List<Book> limitedAlternatives = alternatives.values().stream().limit(20).toList();
+        return new AiBookSearchResponse(List.of(), toAiResults(limitedAlternatives, normalized));
+    }
+
+    private org.springframework.data.domain.Page<Book> searchByCriteria(
+            AiBookSearchCriteria criteria, org.springframework.data.domain.Pageable pageable) {
+        return bookRepository.searchBooksByCriteria(
+                criteria.keywords(), criteria.category(),
+                criteria.minPrice(), criteria.minPriceIsInclusive(),
+                criteria.maxPrice(), criteria.maxPriceIsInclusive(),
+                criteria.inStockOnly(), pageable);
+    }
+
+    private AiBookSearchCriteria withSoftCriteria(
+            AiBookSearchCriteria criteria, List<String> keywords, String category) {
+        return new AiBookSearchCriteria(keywords, category,
+                criteria.minPrice(), criteria.maxPrice(),
+                criteria.minPriceInclusive(), criteria.maxPriceInclusive(), criteria.inStockOnly());
+    }
+
+    private void addBooks(Map<Long, Book> destination, List<Book> books) {
+        books.forEach(book -> destination.putIfAbsent(book.getId(), book));
+    }
+
+    private List<AiBookSearchResult> toAiResults(List<Book> books, AiBookSearchCriteria criteria) {
+        return books.stream()
+                .map(book -> new AiBookSearchResult(convertToDTO(book), matchedCriteria(book, criteria)))
+                .toList();
+    }
+
+    private List<String> matchedCriteria(Book book, AiBookSearchCriteria criteria) {
+        List<String> matched = new ArrayList<>();
+        if (criteria.keywords() != null && criteria.keywords().stream().anyMatch(keyword ->
+                containsIgnoreCase(book.getTitle(), keyword)
+                        || containsIgnoreCase(book.getAuthor(), keyword)
+                        || containsIgnoreCase(book.getDescription(), keyword)
+                        || containsIgnoreCase(book.getCategory(), keyword))) {
+            matched.add("keywords");
+        }
+        if (criteria.category() != null
+                && containsIgnoreCase(book.getCategory(), criteria.category())) {
+            matched.add("category");
+        }
+        if (criteria.minPrice() != null || criteria.maxPrice() != null) {
+            matched.add("price");
+        }
+        if (criteria.inStockOnly() != null) {
+            matched.add("availability");
+        }
+        return matched;
+    }
+
+    private boolean containsIgnoreCase(String value, String query) {
+        return value != null && query != null
+                && value.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
+    }
+
+    private AiBookSearchCriteria normalizeAiCriteria(AiBookSearchCriteria criteria, List<String> categories) {
+        List<String> keywords = criteria.keywords() == null ? List.of()
+                : criteria.keywords().stream()
+                        .filter(keyword -> keyword != null && !keyword.isBlank())
+                        .map(keyword -> normalizeGenreTerm(keyword, categories))
+                        .limit(8)
+                        .toList();
+        String category = criteria.category() == null || criteria.category().isBlank()
+                ? null : normalizeGenreTerm(criteria.category(), categories);
+        return new AiBookSearchCriteria(keywords, category, criteria.minPrice(), criteria.maxPrice(),
+                criteria.minPriceInclusive(), criteria.maxPriceInclusive(), criteria.inStockOnly());
+    }
+
+    private String normalizeGenreTerm(String value, List<String> categories) {
+        String normalized = normalizeText(value);
+        String canonical = GENRE_SYNONYMS.getOrDefault(normalized, normalized);
+        for (String category : categories) {
+            String normalizedCategory = normalizeText(category);
+            String canonicalCategory = GENRE_SYNONYMS.getOrDefault(normalizedCategory, normalizedCategory);
+            if (canonical.equals(canonicalCategory) || (normalized.length() >= 5
+                    && isOneEditApart(normalized, normalizedCategory))) {
+                return category;
+            }
+        }
+        return canonical;
+    }
+
+    private String normalizeText(String value) {
+        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    private boolean isOneEditApart(String first, String second) {
+        if (first.equals(second) || Math.abs(first.length() - second.length()) > 1) {
+            return first.equals(second);
+        }
+        int firstIndex = 0;
+        int secondIndex = 0;
+        int edits = 0;
+        while (firstIndex < first.length() && secondIndex < second.length()) {
+            if (first.charAt(firstIndex) == second.charAt(secondIndex)) {
+                firstIndex++;
+                secondIndex++;
+                continue;
+            }
+            if (++edits > 1) {
+                return false;
+            }
+            if (firstIndex + 1 < first.length() && secondIndex + 1 < second.length()
+                    && first.charAt(firstIndex) == second.charAt(secondIndex + 1)
+                    && first.charAt(firstIndex + 1) == second.charAt(secondIndex)) {
+                firstIndex += 2;
+                secondIndex += 2;
+            } else if (first.length() > second.length()) {
+                firstIndex++;
+            } else if (second.length() > first.length()) {
+                secondIndex++;
+            } else {
+                firstIndex++;
+                secondIndex++;
+            }
+        }
+        return edits + (firstIndex < first.length() || secondIndex < second.length() ? 1 : 0) <= 1;
+    }
 
     public BookPageDTO getCatalogPage(int page, Integer requestedSize) {
         return getCatalogPage(page, requestedSize, null, null, null);

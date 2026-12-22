@@ -3,6 +3,7 @@ package com.bookstore.controller;
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
 import com.bookstore.dto.AiBookSearchRequest;
+import com.bookstore.dto.AiBookSearchResponse;
 import com.bookstore.service.BookService;
 import com.bookstore.service.AIBookSearchService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -67,7 +68,7 @@ public class BookController {
 
     @Operation(summary = "Search books using a natural-language request")
     @PostMapping("/ai-search")
-    public ResponseEntity<List<BookDTO>> aiSearch(@Valid @RequestBody AiBookSearchRequest request) {
+    public ResponseEntity<AiBookSearchResponse> aiSearch(@Valid @RequestBody AiBookSearchRequest request) {
         var criteria = aiBookSearchService.extractCriteria(request.query());
         return ResponseEntity.ok(bookService.searchBooks(criteria));
     }
