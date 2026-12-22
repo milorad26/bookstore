@@ -103,7 +103,9 @@ public class PaymentService {
             order.setStatus(com.bookstore.model.OrderStatus.CONFIRMED);
         }
 
-        LocalDateTime expiresAt = now.plusMinutes(reservationMinutes);
+        LocalDateTime expiresAt = order.getReservationExpiresAt() != null
+                ? order.getReservationExpiresAt()
+                : now.plusMinutes(reservationMinutes);
         order.setReservationExpiresAt(expiresAt);
         orderRepository.save(order);
 
@@ -393,7 +395,9 @@ public class PaymentService {
             java.util.Map<String, Object> refundParams = new java.util.HashMap<>();
             refundParams.put("payment_intent", paymentIntentId);
             
-            Refund refund = Refund.create(refundParams);
+            Refund refund = Refund.create(refundParams, RequestOptions.builder()
+                    .setIdempotencyKey("refund-payment-" + paymentIntentId)
+                    .build());
             
             log.info("✓ SUCCESS! Refund created");
             log.info("Refund ID: {}", refund.getId());

@@ -243,6 +243,30 @@ class BookServiceTest {
     }
 
     @Test
+    void searchBooks_shouldRankTitleAndCategoryTopicMatchesAboveDescriptionMatches() {
+        Book descriptionMatch = createBook(1L, "A Guide");
+        descriptionMatch.setDescription("Learn business principles.");
+
+        Book categoryMatch = createBook(2L, "Planning Ahead");
+        categoryMatch.setCategory("Business");
+
+        Book titleMatch = createBook(3L, "Business Planning");
+
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Business"));
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of());
+        when(bookRepository.searchBooksByCriteria(
+                eq(List.of("Business")), eq(null), eq(null), eq(null), eq(null), eq(true),
+                eq(null), eq(true), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(descriptionMatch, categoryMatch, titleMatch)));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of("business"), null, null, null, null, null, true, true, null));
+
+        assertThat(result.exactMatches()).extracting(match -> match.book().getId())
+                .containsExactly(3L, 2L, 1L);
+    }
+
+    @Test
     void getCatalogPage_shouldNormalizeFiltersAndAllowEmptyFilteredResults() {
         when(bookRepository.searchBooks(any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
