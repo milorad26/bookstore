@@ -43,7 +43,9 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
     }
 
     default Page<Book> searchBooksByCriteria(List<String> keywords, String category,
-                                             BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable) {
+                                             BigDecimal minPrice, boolean minPriceInclusive,
+                                             BigDecimal maxPrice, boolean maxPriceInclusive,
+                                             Boolean inStockOnly, Pageable pageable) {
         Specification<Book> specification = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keywords != null && !keywords.isEmpty()) {
@@ -68,15 +70,27 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
                         "%" + category.toLowerCase(Locale.ROOT) + "%"));
             }
             if (minPrice != null) {
-                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("price"), minPrice));
+                predicates.add(minPriceInclusive
+                        ? criteriaBuilder.greaterThanOrEqualTo(root.get("price"), minPrice)
+                        : criteriaBuilder.greaterThan(root.get("price"), minPrice));
             }
             if (maxPrice != null) {
-                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("price"), maxPrice));
+                predicates.add(maxPriceInclusive
+                        ? criteriaBuilder.lessThanOrEqualTo(root.get("price"), maxPrice)
+                        : criteriaBuilder.lessThan(root.get("price"), maxPrice));
+            }
+            if (inStockOnly != null) {
+                predicates.add(inStockOnly
+                        ? criteriaBuilder.greaterThan(root.<Integer>get("stockQuantity"), 0)
+                        : criteriaBuilder.equal(criteriaBuilder.coalesce(root.<Integer>get("stockQuantity"), 0), 0));
             }
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
         return findAll(specification, pageable);
     }
+
+    @Query("select distinct b.category from Book b where b.category is not null and trim(b.category) <> ''")
+    List<String> findDistinctCategories();
 
     @Query("select b from Book b where lower(b.isbn) like lower(concat('%', :isbn, '%'))")
     List<Book> findByIsbn(@Param("isbn") String isbn);

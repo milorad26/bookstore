@@ -138,6 +138,38 @@ class BookRepositoryTest {
         assertThat(unfiltered.getTotalElements()).isEqualTo(3);
     }
 
+    @Test
+    void searchBooksByCriteria_shouldEnforceExclusiveBudgetAndAvailability() {
+        testBook1.setCategory("Mystery");
+        testBook1.setPrice(new BigDecimal("19.99"));
+        testBook1.setStockQuantity(3);
+
+        Book atBudgetLimit = new Book();
+        atBudgetLimit.setTitle("Mystery at the Limit");
+        atBudgetLimit.setAuthor("A. Writer");
+        atBudgetLimit.setIsbn("978-0-00-000000-1");
+        atBudgetLimit.setPrice(new BigDecimal("20.00"));
+        atBudgetLimit.setCategory("Mystery");
+        atBudgetLimit.setStockQuantity(5);
+        entityManager.persist(atBudgetLimit);
+
+        Book unavailable = new Book();
+        unavailable.setTitle("Mystery Out of Stock");
+        unavailable.setAuthor("B. Writer");
+        unavailable.setIsbn("978-0-00-000000-2");
+        unavailable.setPrice(new BigDecimal("18.00"));
+        unavailable.setCategory("Mystery");
+        unavailable.setStockQuantity(0);
+        entityManager.persist(unavailable);
+        entityManager.flush();
+
+        var matches = bookRepository.searchBooksByCriteria(
+                List.of("mystery"), "Mystery", null, true,
+                new BigDecimal("20"), false, true, PageRequest.of(0, 20));
+
+        assertThat(matches.getContent()).containsExactly(testBook1);
+    }
+
     @ParameterizedTest
     @CsvSource({
         "978-0-13-235088-4, true",

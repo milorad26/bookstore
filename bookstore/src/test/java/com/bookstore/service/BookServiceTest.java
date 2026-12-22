@@ -1,6 +1,7 @@
 package com.bookstore.service;
 
 import com.bookstore.dto.BookDTO;
+import com.bookstore.dto.AiBookSearchCriteria;
 import com.bookstore.exception.ResourceNotFoundException;
 import com.bookstore.exception.CatalogPageNotFoundException;
 import com.bookstore.model.Book;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -120,6 +122,50 @@ class BookServiceTest {
                         && pageable.getPageSize() == 20
                         && pageable.getSort().getOrderFor("title") != null
                         && pageable.getSort().getOrderFor("id") != null));
+    }
+
+    @Test
+    void searchBooks_shouldCorrectCommonGenreTyposAndReturnMatchReasons() {
+        testBook1.setTitle("A Mystery");
+        testBook1.setCategory("Mystery");
+        testBook1.setPrice(new BigDecimal("19.99"));
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Mystery"));
+        when(bookRepository.searchBooksByCriteria(
+                eq(List.of("Mystery")), eq("Mystery"), eq(null), eq(true),
+                eq(new BigDecimal("20")), eq(false), eq(true), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(testBook1)));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of("mystrey"), "Mystrey", null, new BigDecimal("20"), true, false, true));
+
+        assertThat(result.exactMatches()).hasSize(1);
+        assertThat(result.exactMatches().get(0).book().getTitle()).isEqualTo("A Mystery");
+        assertThat(result.exactMatches().get(0).matchedCriteria())
+                .containsExactly("keywords", "category", "price", "availability");
+        assertThat(result.alternatives()).isEmpty();
+    }
+
+    @Test
+    void searchBooks_shouldKeepHardLimitsForRelaxedAlternatives() {
+        testBook1.setPrice(new BigDecimal("19.99"));
+        testBook1.setStockQuantity(5);
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Mystery"));
+        when(bookRepository.searchBooksByCriteria(any(), any(), any(), anyBoolean(), any(), anyBoolean(),
+                any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(bookRepository.searchBooksByCriteria(
+                eq(List.of()), eq(null), eq(null), eq(true),
+                eq(new BigDecimal("20")), eq(false), eq(true), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(testBook1)));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of("mystery"), "Mystery", null, new BigDecimal("20"), true, false, true));
+
+        assertThat(result.exactMatches()).isEmpty();
+        assertThat(result.alternatives()).hasSize(1);
+        assertThat(result.alternatives().get(0).matchedCriteria()).containsExactly("price", "availability");
+        verify(bookRepository, times(4)).searchBooksByCriteria(any(), any(), any(), anyBoolean(),
+                any(), anyBoolean(), any(), any(Pageable.class));
     }
 
     @Test

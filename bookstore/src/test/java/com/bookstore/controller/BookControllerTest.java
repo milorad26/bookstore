@@ -3,6 +3,8 @@ package com.bookstore.controller;
 import com.bookstore.dto.BookDTO;
 import com.bookstore.dto.BookPageDTO;
 import com.bookstore.dto.AiBookSearchCriteria;
+import com.bookstore.dto.AiBookSearchResponse;
+import com.bookstore.dto.AiBookSearchResult;
 import com.bookstore.exception.CatalogPageNotFoundException;
 import com.bookstore.exception.ResourceNotFoundException;
 import com.bookstore.security.CustomUserDetailsService;
@@ -114,14 +116,20 @@ class BookControllerTest {
     @Test
     void aiSearch_shouldExtractCriteriaAndReturnMatchingBooks() throws Exception {
         when(aiBookSearchService.extractCriteria("mystery under $20"))
-                .thenReturn(new AiBookSearchCriteria(List.of("mystery"), "Mystery", null, new BigDecimal("20")));
-        when(bookService.searchBooks(any(AiBookSearchCriteria.class))).thenReturn(List.of(testBookDTO1));
+                .thenReturn(new AiBookSearchCriteria(List.of("mystery"), "Mystery", null,
+                        new BigDecimal("20"), true, false, null));
+        when(bookService.searchBooks(any(AiBookSearchCriteria.class))).thenReturn(
+                new AiBookSearchResponse(
+                        List.of(new AiBookSearchResult(testBookDTO1, List.of("category", "price"))),
+                        List.of()));
 
         mockMvc.perform(post("/api/books/ai-search")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("query", "mystery under $20"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id", is(1)));
+                .andExpect(jsonPath("$.exactMatches[0].book.id", is(1)))
+                .andExpect(jsonPath("$.exactMatches[0].matchedCriteria", hasSize(2)))
+                .andExpect(jsonPath("$.alternatives", hasSize(0)));
 
         verify(aiBookSearchService).extractCriteria("mystery under $20");
     }
