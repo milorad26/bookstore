@@ -530,6 +530,51 @@ class OrderServiceTest {
     }
 
     @Test
+    void testCancelOrder_PaidOrderRefundsPaymentAndRestoresStock() throws StripeException {
+        testOrder.setStatus(OrderStatus.PAID);
+        testOrder.setPaymentIntentId("pi_test_12345");
+        OrderItem orderItem = new OrderItem();
+        orderItem.setBook(testBook1);
+        orderItem.setQuantity(2);
+        orderItem.setPrice(testBook1.getPrice());
+        testOrder.getOrderItems().add(orderItem);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+        when(paymentService.refundPayment("pi_test_12345")).thenReturn(mock(Refund.class));
+        when(bookRepository.save(any(Book.class))).thenReturn(testBook1);
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.cancelOrder(1L);
+
+        assertThat(testOrder.getStatus()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(testBook1.getStockQuantity()).isEqualTo(12);
+        verify(paymentService).refundPayment("pi_test_12345");
+        verify(bookRepository).save(testBook1);
+    }
+
+    @Test
+    void testCancelOrder_PaidOrderDoesNotRestoreStockWhenRefundFails() throws StripeException {
+        testOrder.setStatus(OrderStatus.PAID);
+        testOrder.setPaymentIntentId("pi_test_12345");
+        OrderItem orderItem = new OrderItem();
+        orderItem.setBook(testBook1);
+        orderItem.setQuantity(2);
+        orderItem.setPrice(testBook1.getPrice());
+        testOrder.getOrderItems().add(orderItem);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+        when(paymentService.refundPayment("pi_test_12345"))
+                .thenThrow(new StripeException("Refund failed", "req_123", "code", 400) {});
+
+        assertThatThrownBy(() -> orderService.cancelOrder(1L))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("order.refund.failed");
+
+        assertThat(testOrder.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(testBook1.getStockQuantity()).isEqualTo(10);
+        verify(bookRepository, never()).save(any(Book.class));
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
     void testCancelOrder_ShouldUpdateStatusToCancelled() {
         // Given
         when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
@@ -545,7 +590,7 @@ class OrderServiceTest {
         orderService.cancelOrder(1L);
 
         // Then
-        verify(orderRepository).findByIdForUpdate(1L);
+        verify(orderRepository, times(2)).findByIdForUpdate(1L);
         verify(orderRepository).save(any(Order.class));
     }
 
@@ -678,6 +723,27 @@ class OrderServiceTest {
         verify(paymentService).refundPayment("pi_test_12345");
         verify(bookRepository).save(any(Book.class)); // Stock should be restored
         verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void testRefundOrder_PaidOrderCanBeRefundedBeforeDelivery() throws StripeException {
+        testOrder.setStatus(OrderStatus.PAID);
+        testOrder.setPaymentIntentId("pi_test_12345");
+        OrderItem orderItem = new OrderItem();
+        orderItem.setBook(testBook1);
+        orderItem.setQuantity(2);
+        orderItem.setPrice(testBook1.getPrice());
+        testOrder.getOrderItems().add(orderItem);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+        when(paymentService.refundPayment("pi_test_12345")).thenReturn(mock(Refund.class));
+        when(bookRepository.save(any(Book.class))).thenReturn(testBook1);
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderDTO result = orderService.refundOrder(1L);
+
+        assertThat(result.getStatus()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(testBook1.getStockQuantity()).isEqualTo(12);
+        verify(paymentService).refundPayment("pi_test_12345");
     }
 
     @Test

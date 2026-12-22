@@ -409,8 +409,7 @@ public class OrderService {
         // If canceling an order where stock was deducted, restore it
         // Stock is deducted during order creation for PENDING orders
         if (newStatus == OrderStatus.CANCELLED && 
-            (currentStatus == OrderStatus.PENDING || currentStatus == OrderStatus.PAID || 
-             currentStatus == OrderStatus.CONFIRMED)) {
+            (currentStatus == OrderStatus.PENDING || currentStatus == OrderStatus.CONFIRMED)) {
             restoreStock(order);
             if (currentStatus == OrderStatus.PENDING || currentStatus == OrderStatus.CONFIRMED) {
                 releaseCouponReservation(order);
@@ -425,6 +424,14 @@ public class OrderService {
 
     @Transactional
     public void cancelOrder(Long orderId) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        messageSource.getMessage("order.notfound.id",
+                                new Object[]{orderId}, LocaleContextHolder.getLocale())));
+        if (order.getStatus() == OrderStatus.PAID) {
+            refundOrder(orderId);
+            return;
+        }
         updateOrderStatus(orderId, OrderStatus.CANCELLED);
     }
 
@@ -452,8 +459,8 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                     messageSource.getMessage("order.notfound.id", new Object[]{orderId}, locale)));
 
-        // Only delivered orders can be refunded
-        if (order.getStatus() != OrderStatus.DELIVERED) {
+        // Paid orders can be refunded before delivery; delivered orders follow the return/refund path.
+        if (order.getStatus() != OrderStatus.PAID && order.getStatus() != OrderStatus.DELIVERED) {
             throw new InvalidOrderStatusException(
                 messageSource.getMessage("order.status.invalid.refund", null, locale));
         }
@@ -503,7 +510,7 @@ public class OrderService {
     private boolean isValidStatusTransition(OrderStatus current, OrderStatus target) {
         return switch (current) {
             case PENDING -> target == OrderStatus.PAID || target == OrderStatus.CONFIRMED || target == OrderStatus.CANCELLED;
-            case PAID -> target == OrderStatus.DELIVERED || target == OrderStatus.CANCELLED;
+            case PAID -> target == OrderStatus.DELIVERED || target == OrderStatus.REFUNDED;
             case CONFIRMED -> target == OrderStatus.PROCESSING || target == OrderStatus.DELIVERED || target == OrderStatus.CANCELLED;
             case PROCESSING -> target == OrderStatus.SHIPPED || target == OrderStatus.CANCELLED;
             case SHIPPED -> target == OrderStatus.DELIVERED;

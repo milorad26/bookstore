@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Comparator;
+import java.util.stream.IntStream;
 import com.bookstore.exception.ResourceNotFoundException;
 import java.util.Locale;
 
@@ -110,8 +112,41 @@ public class BookService {
 
     private List<AiBookSearchResult> toAiResults(List<Book> books, AiBookSearchCriteria criteria) {
         return books.stream()
+                .sorted(Comparator
+                        .comparingInt((Book book) -> relevanceScore(book, criteria)).reversed()
+                        .thenComparing(Book::getTitle, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Book::getId))
                 .map(book -> new AiBookSearchResult(convertToDTO(book), matchedCriteria(book, criteria)))
                 .toList();
+    }
+
+    private int relevanceScore(Book book, AiBookSearchCriteria criteria) {
+        int score = 0;
+        if (criteria.title() != null && containsIgnoreCase(book.getTitle(), criteria.title())) {
+            score += normalizeText(book.getTitle()).equals(normalizeText(criteria.title())) ? 10_000 : 9_500;
+        }
+        if (criteria.author() != null && containsIgnoreCase(book.getAuthor(), criteria.author())) {
+            score += normalizeText(book.getAuthor()).equals(normalizeText(criteria.author())) ? 9_000 : 8_500;
+        }
+        if (criteria.category() != null && containsIgnoreCase(book.getCategory(), criteria.category())) {
+            score += normalizeText(book.getCategory()).equals(normalizeText(criteria.category())) ? 8_000 : 7_500;
+        }
+
+        List<String> keywords = criteria.keywords() == null ? List.of() : criteria.keywords();
+        boolean titleKeywordMatch = keywords.stream().anyMatch(keyword -> containsIgnoreCase(book.getTitle(), keyword));
+        boolean categoryKeywordMatch = keywords.stream().anyMatch(keyword -> containsIgnoreCase(book.getCategory(), keyword));
+        boolean authorKeywordMatch = keywords.stream().anyMatch(keyword -> containsIgnoreCase(book.getAuthor(), keyword));
+        boolean descriptionKeywordMatch = keywords.stream()
+                .anyMatch(keyword -> containsIgnoreCase(book.getDescription(), keyword));
+
+        score += IntStream.of(
+                        titleKeywordMatch ? 6000 : 0,
+                        categoryKeywordMatch ? 5000 : 0,
+                        authorKeywordMatch ? 4000 : 0,
+                        descriptionKeywordMatch ? 1000 : 0)
+                .max()
+                .orElse(0);
+        return score;
     }
 
     private List<String> matchedCriteria(Book book, AiBookSearchCriteria criteria) {

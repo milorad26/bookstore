@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -145,6 +146,32 @@ class PaymentServiceTest {
             sessionMock.verify(
                     () -> Session.create(any(com.stripe.param.checkout.SessionCreateParams.class), any(RequestOptions.class)),
                     never());
+        }
+    }
+
+    @Test
+    void testCreateCheckoutSession_RetryUsesSameIdempotencyKeyWhenSessionIdWasNotPersisted()
+            throws StripeException {
+        Session mockSession = mock(Session.class);
+        when(mockSession.getId()).thenReturn("cs_test_12345");
+        when(mockSession.getUrl()).thenReturn("https://checkout.stripe.com/pay/cs_test_12345");
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+
+        try (MockedStatic<Session> sessionMock = mockStatic(Session.class)) {
+            sessionMock.when(() -> Session.create(
+                    any(com.stripe.param.checkout.SessionCreateParams.class), any(RequestOptions.class)))
+                    .thenReturn(mockSession);
+
+            paymentService.createCheckoutSession(1L);
+            testOrder.setCheckoutSessionId(null);
+            paymentService.createCheckoutSession(1L);
+
+            ArgumentCaptor<RequestOptions> optionsCaptor = ArgumentCaptor.forClass(RequestOptions.class);
+            sessionMock.verify(() -> Session.create(
+                    any(com.stripe.param.checkout.SessionCreateParams.class), optionsCaptor.capture()), times(2));
+            assertThat(optionsCaptor.getAllValues())
+                    .extracting(RequestOptions::getIdempotencyKey)
+                    .containsOnly(optionsCaptor.getValue().getIdempotencyKey());
         }
     }
 
@@ -305,7 +332,7 @@ class PaymentServiceTest {
 
         // When
         try (MockedStatic<Refund> refundMock = mockStatic(Refund.class)) {
-            refundMock.when(() -> Refund.create(anyMap())).thenReturn(mockRefund);
+            refundMock.when(() -> Refund.create(anyMap(), any(RequestOptions.class))).thenReturn(mockRefund);
 
             Refund result = paymentService.refundPayment(paymentIntentId);
 
@@ -314,7 +341,10 @@ class PaymentServiceTest {
             assertThat(result.getId()).isEqualTo("re_test_12345");
             assertThat(result.getStatus()).isEqualTo("succeeded");
 
-            refundMock.verify(() -> Refund.create(anyMap()));
+            ArgumentCaptor<RequestOptions> optionsCaptor = ArgumentCaptor.forClass(RequestOptions.class);
+            refundMock.verify(() -> Refund.create(anyMap(), optionsCaptor.capture()));
+            assertThat(optionsCaptor.getValue().getIdempotencyKey())
+                    .isEqualTo("refund-payment-" + paymentIntentId);
         }
     }
 
@@ -343,7 +373,7 @@ class PaymentServiceTest {
 
         // When & Then
         try (MockedStatic<Refund> refundMock = mockStatic(Refund.class)) {
-            refundMock.when(() -> Refund.create(anyMap())).thenThrow(stripeException);
+            refundMock.when(() -> Refund.create(anyMap(), any(RequestOptions.class))).thenThrow(stripeException);
 
             assertThatThrownBy(() -> paymentService.refundPayment(paymentIntentId))
                     .isInstanceOf(StripeException.class)
@@ -403,12 +433,12 @@ class PaymentServiceTest {
 
         // When
         try (MockedStatic<Refund> refundMock = mockStatic(Refund.class)) {
-            refundMock.when(() -> Refund.create(anyMap())).thenReturn(mockRefund);
+            refundMock.when(() -> Refund.create(anyMap(), any(RequestOptions.class))).thenReturn(mockRefund);
 
             paymentService.refundPayment(paymentIntentId);
 
             // Then - verify the payment_intent parameter was passed correctly
-            refundMock.verify(() -> Refund.create(anyMap()));
+            refundMock.verify(() -> Refund.create(anyMap(), any(RequestOptions.class)));
         }
     }
 }
