@@ -42,7 +42,7 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
         return findAll(specification, pageable);
     }
 
-    default Page<Book> searchBooksByCriteria(List<String> keywords, String category,
+    default Page<Book> searchBooksByCriteria(List<String> keywords, String title, String author, String category,
                                              BigDecimal minPrice, boolean minPriceInclusive,
                                              BigDecimal maxPrice, boolean maxPriceInclusive,
                                              Boolean inStockOnly, Pageable pageable) {
@@ -64,6 +64,14 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
                 if (!keywordPredicates.isEmpty()) {
                     predicates.add(criteriaBuilder.or(keywordPredicates.toArray(Predicate[]::new)));
                 }
+            }
+            if (title != null && !title.isBlank()) {
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("title")),
+                        "%" + title.trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (author != null && !author.isBlank()) {
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("author")),
+                        "%" + author.trim().toLowerCase(Locale.ROOT) + "%"));
             }
             if (category != null && !category.isBlank()) {
                 predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("category")),
@@ -91,6 +99,9 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
 
     @Query("select distinct b.category from Book b where b.category is not null and trim(b.category) <> ''")
     List<String> findDistinctCategories();
+
+    @Query("select distinct b.author from Book b where b.author is not null and trim(b.author) <> ''")
+    List<String> findDistinctAuthors();
 
     @Query("select b from Book b where lower(b.isbn) like lower(concat('%', :isbn, '%'))")
     List<Book> findByIsbn(@Param("isbn") String isbn);

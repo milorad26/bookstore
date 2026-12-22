@@ -23,7 +23,7 @@ class AIBookSearchServiceTest {
               "candidates": [{
                 "content": {
                   "parts": [{
-                    "text": "{\\"keywords\\":[\\"mystery\\"],\\"category\\":\\"Mystery\\",\\"minPrice\\":null,\\"maxPrice\\":null,\\"minPriceInclusive\\":true,\\"maxPriceInclusive\\":true,\\"inStockOnly\\":null}"
+                    "text": "{\\"keywords\\":[\\"mystery\\"],\\"title\\":null,\\"author\\":null,\\"category\\":\\"Mystery\\",\\"minPrice\\":null,\\"maxPrice\\":null,\\"minPriceInclusive\\":true,\\"maxPriceInclusive\\":true,\\"inStockOnly\\":null}"
                   }]
                 }
               }]
@@ -48,6 +48,65 @@ class AIBookSearchServiceTest {
         assertThat(criteria.maxPrice()).isEqualByComparingTo(new BigDecimal("20"));
         assertThat(criteria.maxPriceIsInclusive()).isTrue();
         assertThat(criteria.inStockOnly()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void extractCriteria_shouldTranslateSerbianSpecificTitleToEnglishCatalogTitle() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        String response = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "{\\"keywords\\":[],\\"title\\":\\"Game of Thrones\\",\\"category\\":null,\\"minPrice\\":null,\\"maxPrice\\":null,\\"minPriceInclusive\\":true,\\"maxPriceInclusive\\":true,\\"inStockOnly\\":null}"
+                      }]
+                    }
+                  }]
+                }
+                """;
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "translate Serbian title names to their English catalog titles")))
+                .andRespond(withSuccess(response, org.springframework.http.MediaType.APPLICATION_JSON));
+        AIBookSearchService service = new AIBookSearchService(
+                restClientBuilder, new ObjectMapper(), "test-key", "test-model");
+
+        AiBookSearchCriteria criteria = service.extractCriteria("igra prestola");
+
+        assertThat(criteria.title()).isEqualTo("Game of Thrones");
+        assertThat(criteria.keywords()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void extractCriteria_shouldSeparateSerbianAuthorFromTranslatedTopic() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        String response = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "{\\"keywords\\":[\\"business\\"],\\"title\\":null,\\"author\\":\\"Paolo Coelho\\",\\"category\\":\\"Business\\",\\"minPrice\\":null,\\"maxPrice\\":null,\\"minPriceInclusive\\":true,\\"maxPriceInclusive\\":true,\\"inStockOnly\\":null}"
+                      }]
+                    }
+                  }]
+                }
+                """;
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "exclude the author's name from 'keywords'")))
+                .andRespond(withSuccess(response, org.springframework.http.MediaType.APPLICATION_JSON));
+        AIBookSearchService service = new AIBookSearchService(
+                restClientBuilder, new ObjectMapper(), "test-key", "test-model");
+
+        AiBookSearchCriteria criteria = service.extractCriteria("biznis paulo koeljo");
+
+        assertThat(criteria.keywords()).containsExactly("business");
+        assertThat(criteria.author()).isEqualTo("Paolo Coelho");
+        assertThat(criteria.category()).isEqualTo("Business");
         server.verify();
     }
 

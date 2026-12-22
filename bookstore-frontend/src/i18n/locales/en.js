@@ -65,6 +65,8 @@ export default {
     aiAlternativeIntro: 'No exact matches found. These alternatives still meet any price and availability limits you requested, but may differ on genre or keywords.',
     aiNoMatches: 'No exact matches or suitable alternatives were found within your price and availability limits.',
     aiMatchKeywords: 'Keyword match',
+    aiMatchTitle: 'Title match',
+    aiMatchAuthor: 'Author match',
     aiMatchCategory: 'Genre match',
     aiMatchPrice: 'Within your price range',
     aiMatchAvailability: 'Availability matches',

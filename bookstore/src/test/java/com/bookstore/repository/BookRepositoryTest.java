@@ -164,10 +164,78 @@ class BookRepositoryTest {
         entityManager.flush();
 
         var matches = bookRepository.searchBooksByCriteria(
-                List.of("mystery"), "Mystery", null, true,
+                List.of("mystery"), null, null, "Mystery", null, true,
                 new BigDecimal("20"), false, true, PageRequest.of(0, 20));
 
         assertThat(matches.getContent()).containsExactly(testBook1);
+    }
+
+    @Test
+    void searchBooksByCriteria_shouldApplySpecificTitleAsTitlePhrase() {
+        Book exactTitle = new Book();
+        exactTitle.setTitle("A Game of Thrones");
+        exactTitle.setAuthor("George R. R. Martin");
+        exactTitle.setIsbn("978-0-00-000000-3");
+        exactTitle.setPrice(new BigDecimal("20.00"));
+        exactTitle.setDescription("A fantasy epic.");
+        exactTitle.setStockQuantity(5);
+        entityManager.persist(exactTitle);
+
+        Book unrelated = new Book();
+        unrelated.setTitle("A Game of Strategy");
+        unrelated.setAuthor("T. Writer");
+        unrelated.setIsbn("978-0-00-000000-4");
+        unrelated.setPrice(new BigDecimal("18.00"));
+        unrelated.setDescription("A story about thrones and castles.");
+        unrelated.setStockQuantity(5);
+        entityManager.persist(unrelated);
+        entityManager.flush();
+
+        var matches = bookRepository.searchBooksByCriteria(
+                List.of(), "Game of Thrones", null, null, null, true, null, true, null,
+                PageRequest.of(0, 20));
+
+        assertThat(matches.getContent()).containsExactly(exactTitle);
+    }
+
+    @Test
+    void searchBooksByCriteria_shouldRequireAuthorAndTopicToBothMatch() {
+        Book target = new Book();
+        target.setTitle("Business of Alchemy");
+        target.setAuthor("Paolo Coelho");
+        target.setIsbn("978-0-00-000000-5");
+        target.setPrice(new BigDecimal("20.00"));
+        target.setCategory("Business");
+        target.setDescription("A business guide.");
+        target.setStockQuantity(5);
+        entityManager.persist(target);
+
+        Book sameAuthorDifferentTopic = new Book();
+        sameAuthorDifferentTopic.setTitle("A Different Story");
+        sameAuthorDifferentTopic.setAuthor("Paolo Coelho");
+        sameAuthorDifferentTopic.setIsbn("978-0-00-000000-6");
+        sameAuthorDifferentTopic.setPrice(new BigDecimal("20.00"));
+        sameAuthorDifferentTopic.setCategory("Fiction");
+        sameAuthorDifferentTopic.setDescription("An unrelated novel.");
+        sameAuthorDifferentTopic.setStockQuantity(5);
+        entityManager.persist(sameAuthorDifferentTopic);
+
+        Book sameTopicDifferentAuthor = new Book();
+        sameTopicDifferentAuthor.setTitle("Business Guide");
+        sameTopicDifferentAuthor.setAuthor("Another Author");
+        sameTopicDifferentAuthor.setIsbn("978-0-00-000000-7");
+        sameTopicDifferentAuthor.setPrice(new BigDecimal("20.00"));
+        sameTopicDifferentAuthor.setCategory("Business");
+        sameTopicDifferentAuthor.setDescription("A business guide.");
+        sameTopicDifferentAuthor.setStockQuantity(5);
+        entityManager.persist(sameTopicDifferentAuthor);
+        entityManager.flush();
+
+        var matches = bookRepository.searchBooksByCriteria(
+                List.of("business"), null, "Paolo Coelho", "Business",
+                null, true, null, true, null, PageRequest.of(0, 20));
+
+        assertThat(matches.getContent()).containsExactly(target);
     }
 
     @ParameterizedTest

@@ -130,13 +130,15 @@ class BookServiceTest {
         testBook1.setCategory("Mystery");
         testBook1.setPrice(new BigDecimal("19.99"));
         when(bookRepository.findDistinctCategories()).thenReturn(List.of("Mystery"));
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of());
         when(bookRepository.searchBooksByCriteria(
-                eq(List.of("Mystery")), eq("Mystery"), eq(null), eq(true),
+                eq(List.of("Mystery")), eq(null), eq(null), eq("Mystery"), eq(null), eq(true),
                 eq(new BigDecimal("20")), eq(false), eq(true), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(testBook1)));
 
         var result = bookService.searchBooks(new AiBookSearchCriteria(
-                List.of("mystrey"), "Mystrey", null, new BigDecimal("20"), true, false, true));
+                List.of("mystrey"), null, null, "Mystrey", null,
+                new BigDecimal("20"), true, false, true));
 
         assertThat(result.exactMatches()).hasSize(1);
         assertThat(result.exactMatches().get(0).book().getTitle()).isEqualTo("A Mystery");
@@ -150,22 +152,94 @@ class BookServiceTest {
         testBook1.setPrice(new BigDecimal("19.99"));
         testBook1.setStockQuantity(5);
         when(bookRepository.findDistinctCategories()).thenReturn(List.of("Mystery"));
-        when(bookRepository.searchBooksByCriteria(any(), any(), any(), anyBoolean(), any(), anyBoolean(),
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of());
+        when(bookRepository.searchBooksByCriteria(any(), any(), any(), any(), any(), anyBoolean(), any(), anyBoolean(),
                 any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
         when(bookRepository.searchBooksByCriteria(
-                eq(List.of()), eq(null), eq(null), eq(true),
+                eq(List.of()), eq(null), eq(null), eq(null), eq(null), eq(true),
                 eq(new BigDecimal("20")), eq(false), eq(true), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(testBook1)));
 
         var result = bookService.searchBooks(new AiBookSearchCriteria(
-                List.of("mystery"), "Mystery", null, new BigDecimal("20"), true, false, true));
+                List.of("mystery"), null, null, "Mystery", null,
+                new BigDecimal("20"), true, false, true));
 
         assertThat(result.exactMatches()).isEmpty();
         assertThat(result.alternatives()).hasSize(1);
         assertThat(result.alternatives().get(0).matchedCriteria()).containsExactly("price", "availability");
-        verify(bookRepository, times(4)).searchBooksByCriteria(any(), any(), any(), anyBoolean(),
+        verify(bookRepository, times(4)).searchBooksByCriteria(any(), any(), any(), any(), any(), anyBoolean(),
                 any(), anyBoolean(), any(), any(Pageable.class));
+    }
+
+    @Test
+    void searchBooks_shouldMatchSpecificTitleAsAPhraseAndAvoidAlternatives() {
+        testBook1.setTitle("A Game of Thrones");
+        testBook1.setDescription("A fantasy story about strategy and thrones.");
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Fantasy"));
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of());
+        when(bookRepository.searchBooksByCriteria(
+                eq(List.of()), eq("Game of Thrones"), eq(null), eq(null), eq(null), eq(true),
+                eq(null), eq(true), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(testBook1)));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of(), "Game of Thrones", null, null, null, null, true, true, null));
+
+        assertThat(result.exactMatches()).hasSize(1);
+        assertThat(result.exactMatches().get(0).book().getTitle()).isEqualTo("A Game of Thrones");
+        assertThat(result.exactMatches().get(0).matchedCriteria()).containsExactly("title");
+        assertThat(result.alternatives()).isEmpty();
+    }
+
+    @Test
+    void searchBooks_shouldNotBroadenUnmatchedSpecificTitleToAlternatives() {
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Fantasy"));
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of());
+        when(bookRepository.searchBooksByCriteria(any(), any(), any(), any(), any(), anyBoolean(),
+                any(), anyBoolean(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of(), "Game of Thrones", null, null, null, null, true, true, null));
+
+        assertThat(result.exactMatches()).isEmpty();
+        assertThat(result.alternatives()).isEmpty();
+        verify(bookRepository, times(1)).searchBooksByCriteria(any(), any(), any(), any(), any(), anyBoolean(),
+                any(), anyBoolean(), any(), any(Pageable.class));
+    }
+
+    @Test
+    void searchBooks_shouldCombineAuthorAndTopicAndReturnAllBooksMatchingBoth() {
+        Book secondCoelhoBook = createBook(3L, "The Alchemist");
+        secondCoelhoBook.setAuthor("Paolo Coelho");
+        secondCoelhoBook.setCategory("Business");
+        secondCoelhoBook.setDescription("Business lessons in a story.");
+        Book unrelatedBusinessBook = createBook(4L, "Business Basics");
+        unrelatedBusinessBook.setAuthor("Another Author");
+        unrelatedBusinessBook.setCategory("Business");
+        testBook1.setAuthor("Paolo Coelho");
+        testBook1.setCategory("Business");
+        testBook1.setDescription("A business guide.");
+
+        when(bookRepository.findDistinctCategories()).thenReturn(List.of("Business"));
+        when(bookRepository.findDistinctAuthors()).thenReturn(List.of("Paolo Coelho", "Another Author"));
+        when(bookRepository.searchBooksByCriteria(
+                eq(List.of("Business")), eq(null), eq("Paolo Coelho"), eq("Business"),
+                eq(null), eq(true), eq(null), eq(true), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(testBook1, secondCoelhoBook)));
+
+        var result = bookService.searchBooks(new AiBookSearchCriteria(
+                List.of("business"), null, "Paulo Coelho", "Business",
+                null, null, true, true, null));
+
+        assertThat(result.exactMatches()).hasSize(2);
+        assertThat(result.exactMatches()).allSatisfy(match -> {
+            assertThat(match.book().getAuthor()).isEqualTo("Paolo Coelho");
+            assertThat(match.matchedCriteria()).contains("keywords", "author", "category");
+        });
+        assertThat(result.exactMatches()).extracting(match -> match.book().getId())
+                .doesNotContain(unrelatedBusinessBook.getId());
     }
 
     @Test

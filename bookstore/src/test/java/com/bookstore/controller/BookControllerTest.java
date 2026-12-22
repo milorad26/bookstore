@@ -116,7 +116,7 @@ class BookControllerTest {
     @Test
     void aiSearch_shouldExtractCriteriaAndReturnMatchingBooks() throws Exception {
         when(aiBookSearchService.extractCriteria("mystery under $20"))
-                .thenReturn(new AiBookSearchCriteria(List.of("mystery"), "Mystery", null,
+                .thenReturn(new AiBookSearchCriteria(List.of("mystery"), null, null, "Mystery", null,
                         new BigDecimal("20"), true, false, null));
         when(bookService.searchBooks(any(AiBookSearchCriteria.class))).thenReturn(
                 new AiBookSearchResponse(

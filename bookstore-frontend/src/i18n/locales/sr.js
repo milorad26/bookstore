@@ -65,6 +65,8 @@ export default {
     aiAlternativeIntro: 'Nema tačnih rezultata. Ove alternative poštuju sva navedena ograničenja cene i dostupnosti, ali se mogu razlikovati po žanru ili ključnim rečima.',
     aiNoMatches: 'Nema tačnih rezultata ni odgovarajućih alternativa u okviru ograničenja cene i dostupnosti.',
     aiMatchKeywords: 'Poklapanje ključnih reči',
+    aiMatchTitle: 'Poklapanje naslova',
+    aiMatchAuthor: 'Poklapanje autora',
     aiMatchCategory: 'Poklapanje žanra',
     aiMatchPrice: 'U okviru cenovnog opsega',
     aiMatchAvailability: 'Poklapanje dostupnosti',
