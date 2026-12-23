@@ -1,5 +1,5 @@
 <template>
-  <div class="container-fluid py-5">
+  <div class="container-fluid py-5 shop-page">
     <section class="shop-hero mb-4">
       <div class="shop-hero-copy">
         <span class="shop-eyebrow">
@@ -41,7 +41,7 @@
       <div class="col-12">
         <div class="card shadow-sm">
           <div class="card-body">
-            <form class="mb-4" @submit.prevent="searchWithAi">
+            <form class="mb-4 shop-ai-search" @submit.prevent="searchWithAi">
               <label for="ai-book-search" class="form-label fw-semibold">
                 <i class="bi bi-stars text-primary me-1"></i>{{ t('shop.aiSearch') }}
               </label>
@@ -183,8 +183,8 @@
     </div>
 
     <!-- All Books Grid View -->
-    <div v-else-if="viewMode === 'all' && books.length > 0" class="row">
-      <div v-for="book in books" :key="book.id" class="col-md-4 col-lg-3 mb-4">
+    <div v-else-if="viewMode === 'all' && books.length > 0" class="row shop-book-grid">
+      <div v-for="book in books" :key="book.id" class="col-6 col-md-4 col-lg-3 mb-4">
         <div class="card h-100 shadow-sm book-card">
           <router-link
             :to="{ name: 'BookDetails', params: { id: book.id }, query: route.query.page ? { page: route.query.page } : {} }"

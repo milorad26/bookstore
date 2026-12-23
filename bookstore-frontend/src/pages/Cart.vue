@@ -1,5 +1,5 @@
 <template>
-  <div class="container py-5">
+  <div class="container py-5 cart-page">
     <h2 class="mb-4">
       <i class="bi bi-cart"></i> {{ t('cart.title') }}
     </h2>
@@ -24,13 +24,13 @@
 
     <!-- Cart Items -->
     <div v-else>
-      <div class="row">
+      <div class="row cart-layout">
         <div class="col-lg-8">
           <div class="card shadow-sm mb-4">
             <div class="card-body">
               <div v-for="item in cartStore.cartItems" :key="item.id" class="cart-item mb-3 pb-3 border-bottom">
-                <div class="row align-items-center">
-                  <div class="col-md-6">
+                <div class="row align-items-center cart-item-row">
+                  <div class="col-md-6 cart-item-product">
                     <h5 class="mb-1">{{ item.title }}</h5>
                     <p class="text-muted mb-1">
                       <i class="bi bi-person"></i> {{ item.author }}
@@ -39,10 +39,10 @@
                       <i class="bi bi-code"></i> {{ item.isbn }}
                     </p>
                   </div>
-                  <div class="col-md-2 text-center">
+                  <div class="col-md-2 text-center cart-item-price">
                     <p class="mb-0 fw-bold text-success">${{ formatPrice(item.price) }}</p>
                   </div>
-                  <div class="col-md-2">
+                  <div class="col-md-2 cart-item-quantity">
                     <div class="input-group input-group-sm">
                       <button 
                         class="btn btn-outline-secondary" 
@@ -68,7 +68,7 @@
                       </button>
                     </div>
                   </div>
-                  <div class="col-md-2 text-end">
+                  <div class="col-md-2 text-end cart-item-remove">
                     <button 
                       class="btn btn-danger btn-sm" 
                       @click="removeItem(item)"
@@ -81,7 +81,7 @@
             </div>
           </div>
 
-          <div class="d-flex justify-content-between">
+          <div class="d-flex justify-content-between cart-actions">
             <router-link to="/" class="btn btn-outline-secondary">
               <i class="bi bi-arrow-left"></i> {{ t('cart.continueShopping') }}
             </router-link>
@@ -92,7 +92,7 @@
         </div>
 
         <!-- Cart Summary -->
-        <div class="col-lg-4">
+        <div class="col-lg-4 cart-summary">
           <!-- Bulk Discount Info -->
           <BulkDiscountProgress
             v-if="bulkDiscountInfo"

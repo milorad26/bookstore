@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
 import { handleVueError, handleVueWarning, sanitizeErrorMessage } from './utils/errorHandler'
+import './styles/responsive.css'
 
 const app = createApp(App)
 

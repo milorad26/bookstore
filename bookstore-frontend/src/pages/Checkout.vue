@@ -1,5 +1,5 @@
 <template>
-  <div class="container py-5">
+  <div class="container py-5 checkout-page">
     <h2 class="mb-4">
       <i class="bi bi-credit-card"></i> {{ t('checkout.title') }}
     </h2>
@@ -23,7 +23,7 @@
     </div>
 
     <!-- Checkout Form -->
-    <div v-else class="row">
+    <div v-else class="row checkout-layout">
       <div class="col-lg-8">
         <form @submit.prevent="submitOrder">
           <!-- Shipping Address -->
@@ -126,7 +126,7 @@
             {{ t('checkout.payment.stripeMessage') || 'Payment will be processed securely through Stripe.' }}
           </div>
 
-          <div class="d-flex justify-content-between">
+          <div class="d-flex justify-content-between checkout-actions">
             <router-link to="/cart" class="btn btn-outline-secondary">
               <i class="bi bi-arrow-left"></i> {{ t('checkout.backToCart') }}
             </router-link>
@@ -144,7 +144,7 @@
       </div>
 
       <!-- Order Summary -->
-      <div class="col-lg-4">
+      <div class="col-lg-4 checkout-summary">
         <div class="card shadow-sm sticky-top" style="top: 20px;">
           <div class="card-body">
             <h5 class="card-title mb-4">{{ t('checkout.summary.title') }}</h5>
