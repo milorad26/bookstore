@@ -379,6 +379,10 @@ textarea {
     margin-top: 0.75rem;
   }
 
+  .shop-page .shop-book-grid .book-cover-link {
+    height: calc(clamp(150px, 42vw, 240px) + 0.75rem);
+  }
+
   .shop-page .shop-book-grid .book-card .btn {
     padding: 0.5rem 0.3rem;
     font-size: 0.82rem;

@@ -184,7 +184,7 @@
 
     <!-- All Books Grid View -->
     <div v-else-if="viewMode === 'all' && books.length > 0" class="row shop-book-grid">
-      <div v-for="book in books" :key="book.id" class="col-6 col-md-4 col-lg-3 mb-4">
+      <div v-for="(book, index) in books" :key="book.id" class="col-6 col-md-4 col-lg-3 mb-4">
         <div class="card h-100 shadow-sm book-card">
           <router-link
             :to="{ name: 'BookDetails', params: { id: book.id }, query: route.query.page ? { page: route.query.page } : {} }"
@@ -195,7 +195,12 @@
               :src="getBookCoverUrl(book.isbn)"
               :alt="book.title"
               class="card-img-top book-cover"
-              @error="handleImageError"
+              width="200"
+              height="300"
+              :loading="index < 4 ? 'eager' : 'lazy'"
+              :fetchpriority="index === 0 ? 'high' : 'auto'"
+              decoding="async"
+              @error="handleBookCoverError"
             />
           </router-link>
           <div class="card-body d-flex flex-column">
@@ -328,6 +333,7 @@ import { useCartStore } from '../stores/cartStore'
 import Alert from '../components/Alert.vue'
 import StarRating from '../components/StarRating.vue'
 import CategorySwiper from '../components/CategorySwiper.vue'
+import { getBookCoverUrl, handleBookCoverError } from '../utils/bookCover'
 
 const router = useRouter()
 const route = useRoute()
@@ -362,6 +368,21 @@ const alertType = ref('info')
 let searchDebounceTimer
 let searchRequestId = 0
 let loadRequestId = 0
+let activeCatalogRequestController = null
+let loadedFirstCatalogPage = null
+let loadedFirstCatalogPageFilterKey = null
+let loadedFirstCatalogPageAt = 0
+
+const getCatalogFilterKey = (filters) => JSON.stringify([
+  filters.title.trim(),
+  filters.author.trim(),
+  filters.isbn.trim()
+])
+
+const cancelActiveCatalogRequest = () => {
+  activeCatalogRequestController?.abort()
+  activeCatalogRequestController = null
+}
 
 const rangeStart = computed(() => totalElements.value === 0 ? 0 : currentPage.value * pageSize.value + 1)
 const rangeEnd = computed(() => Math.min((currentPage.value + 1) * pageSize.value, totalElements.value))
@@ -389,8 +410,20 @@ const groupBooksByCategory = (catalogBooks) => catalogBooks.reduce((groups, book
 }, {})
 
 const setViewMode = async (mode) => {
+  if (mode === viewMode.value) return
+
+  clearTimeout(searchDebounceTimer)
+  searchRequestId++
+  isSearching.value = false
+  isAiSearching.value = false
+  activeSearch.value = ''
   viewMode.value = mode
-  if (mode !== 'categories') return
+  if (mode !== 'categories') {
+    loadRequestId++
+    cancelActiveCatalogRequest()
+    isLoading.value = false
+    return
+  }
   aiResults.value = []
   aiMatchCriteria.value = {}
   aiSearchActive.value = false
@@ -398,14 +431,24 @@ const setViewMode = async (mode) => {
   aiNoAlternatives.value = false
 
   const requestId = ++loadRequestId
+  cancelActiveCatalogRequest()
+  const controller = new AbortController()
+  activeCatalogRequestController = controller
   const filters = {
     title: searchTitle.value,
     author: searchAuthor.value,
     isbn: searchIsbn.value
   }
+  const cachedFirstPage = Date.now() - loadedFirstCatalogPageAt < 5000
+    && loadedFirstCatalogPageFilterKey === getCatalogFilterKey(filters)
+    ? loadedFirstCatalogPage
+    : null
   isLoading.value = true
   try {
-    const catalogBooks = await bookService.getAllCatalogBooks(filters)
+    const catalogBooks = await bookService.getAllCatalogBooks(filters, {
+      signal: controller.signal,
+      firstPage: cachedFirstPage
+    })
     if (requestId !== loadRequestId) return
     booksByCategory.value = groupBooksByCategory(catalogBooks)
   } catch (error) {
@@ -413,17 +456,22 @@ const setViewMode = async (mode) => {
       showError(localizedError(error, t, 'errors.loadBooks'))
     }
   } finally {
+    if (activeCatalogRequestController === controller) activeCatalogRequestController = null
     if (requestId === loadRequestId) isLoading.value = false
   }
 }
 
 const loadBooks = async (page = 0) => {
+  isAiSearching.value = false
   aiResults.value = []
   aiMatchCriteria.value = {}
   aiSearchActive.value = false
   aiUsedAlternatives.value = false
   aiNoAlternatives.value = false
   const requestId = ++loadRequestId
+  cancelActiveCatalogRequest()
+  const controller = new AbortController()
+  activeCatalogRequestController = controller
   const filters = {
     title: searchTitle.value,
     author: searchAuthor.value,
@@ -431,7 +479,7 @@ const loadBooks = async (page = 0) => {
   }
   isLoading.value = true
   try {
-    const result = await bookService.getCatalogPage(page + 1, filters)
+    const result = await bookService.getCatalogPage(page + 1, filters, { signal: controller.signal })
     if (requestId !== loadRequestId) return
     pageSize.value = result.size
     books.value = result.content
@@ -439,6 +487,11 @@ const loadBooks = async (page = 0) => {
     totalElements.value = result.totalElements
     totalPages.value = result.totalPages
     booksByCategory.value = groupBooksByCategory(books.value)
+    if (page === 0) {
+      loadedFirstCatalogPage = result
+      loadedFirstCatalogPageFilterKey = getCatalogFilterKey(filters)
+      loadedFirstCatalogPageAt = Date.now()
+    }
     syncPageToUrl(currentPage.value)
     
   } catch (error) {
@@ -446,6 +499,7 @@ const loadBooks = async (page = 0) => {
       showError(localizedError(error, t, 'errors.loadBooks'))
     }
   } finally {
+    if (activeCatalogRequestController === controller) activeCatalogRequestController = null
     if (requestId === loadRequestId) isLoading.value = false
   }
 }
@@ -454,11 +508,13 @@ const scheduleSearch = (type) => {
   clearTimeout(searchDebounceTimer)
   const requestId = ++searchRequestId
   loadRequestId++
+  cancelActiveCatalogRequest()
+  isAiSearching.value = false
   isSearching.value = true
   activeSearch.value = type
   searchDebounceTimer = setTimeout(() => {
     if (requestId === searchRequestId) searchBooks(type)
-  }, 250)
+  }, 350)
 }
 
 const searchBooks = async (type) => {
@@ -514,13 +570,17 @@ const searchWithAi = async () => {
   clearTimeout(searchDebounceTimer)
   searchRequestId++
   const requestId = ++loadRequestId
+  cancelActiveCatalogRequest()
+  isSearching.value = false
+  const controller = new AbortController()
+  activeCatalogRequestController = controller
   showAlert.value = false
   viewMode.value = 'all'
   isSearching.value = false
   isAiSearching.value = true
   isLoading.value = true
   try {
-    const result = await bookService.searchWithAi(query)
+    const result = await bookService.searchWithAi(query, { signal: controller.signal })
     if (requestId !== loadRequestId) return
     const matches = result.exactMatches || []
     const alternatives = result.alternatives || []
@@ -539,6 +599,7 @@ const searchWithAi = async () => {
       showError(localizedError(error, t, 'errors.searchBooks'))
     }
   } finally {
+    if (activeCatalogRequestController === controller) activeCatalogRequestController = null
     if (requestId === loadRequestId) {
       isAiSearching.value = false
       isLoading.value = false
@@ -550,6 +611,7 @@ const resetSearch = () => {
   clearTimeout(searchDebounceTimer)
   searchRequestId++
   loadRequestId++
+  cancelActiveCatalogRequest()
   isSearching.value = false
   showAlert.value = false
   searchTitle.value = ''
@@ -581,20 +643,6 @@ const aiCriterionLabel = (criterion) => {
     availability: 'shop.aiMatchAvailability'
   }
   return labels[criterion] ? t(labels[criterion]) : criterion
-}
-
-const getBookCoverUrl = (isbn) => {
-  // Use Open Library Covers API with ISBN
-  if (isbn) {
-    return `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg`
-  }
-  // Fallback to placeholder
-  return 'https://via.placeholder.com/200x300/6c757d/ffffff?text=No+Cover'
-}
-
-const handleImageError = (event) => {
-  // If image fails to load, use placeholder
-  event.target.src = 'https://via.placeholder.com/200x300/6c757d/ffffff?text=No+Cover'
 }
 
 const truncateText = (text, length) => {
@@ -685,6 +733,7 @@ onBeforeUnmount(() => {
   clearTimeout(searchDebounceTimer)
   searchRequestId++
   loadRequestId++
+  cancelActiveCatalogRequest()
 })
 </script>
 
@@ -793,6 +842,7 @@ onBeforeUnmount(() => {
 .book-cover-link {
   display: flex;
   justify-content: center;
+  height: 296px;
 }
 
 .book-cover-link .book-cover {
