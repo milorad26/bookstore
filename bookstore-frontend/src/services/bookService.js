@@ -1,35 +1,43 @@
 import apiClient from './api'
 import { sanitizeErrorMessage } from '../utils/errorHandler'
 
+const CATALOG_PAGE_CONCURRENCY = 4
+
 export const bookService = {
-  getCatalogPage: async (page = 1, filters = {}) => {
+  getCatalogPage: async (page = 1, filters = {}, { signal } = {}) => {
     try {
       const params = { page }
       for (const [key, value] of Object.entries(filters)) {
         if (typeof value === 'string' && value.trim()) params[key] = value.trim()
       }
-      const response = await apiClient.get('/books/page', { params })
+      const response = await apiClient.get('/books/page', { params, signal })
       return response.data
     } catch (error) {
       throw parseError(error)
     }
   },
 
-  getAllCatalogBooks: async (filters = {}) => {
-    const firstPage = await bookService.getCatalogPage(1, filters)
+  getAllCatalogBooks: async (filters = {}, { signal, firstPage: cachedFirstPage } = {}) => {
+    const firstPage = cachedFirstPage || await bookService.getCatalogPage(1, filters, { signal })
     const books = [...firstPage.content]
 
-    for (let page = 2; page <= firstPage.totalPages; page++) {
-      const result = await bookService.getCatalogPage(page, filters)
-      books.push(...result.content)
+    for (let firstPageInBatch = 2; firstPageInBatch <= firstPage.totalPages; firstPageInBatch += CATALOG_PAGE_CONCURRENCY) {
+      const pagesInBatch = Array.from(
+        { length: Math.min(CATALOG_PAGE_CONCURRENCY, firstPage.totalPages - firstPageInBatch + 1) },
+        (_, index) => firstPageInBatch + index
+      )
+      const results = await Promise.all(
+        pagesInBatch.map(page => bookService.getCatalogPage(page, filters, { signal }))
+      )
+      results.forEach(result => books.push(...result.content))
     }
 
     return books
   },
 
-  searchWithAi: async (query) => {
+  searchWithAi: async (query, { signal } = {}) => {
     try {
-      const response = await apiClient.post('/books/ai-search', { query })
+      const response = await apiClient.post('/books/ai-search', { query }, { signal })
       return response.data
     } catch (error) {
       throw parseError(error)

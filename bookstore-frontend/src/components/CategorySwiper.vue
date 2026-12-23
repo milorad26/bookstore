@@ -45,7 +45,11 @@
               :src="getBookCoverUrl(book.isbn)"
               :alt="book.title"
               class="card-img-top book-cover"
-              @error="handleImageError"
+              width="200"
+              height="300"
+              loading="lazy"
+              decoding="async"
+              @error="handleBookCoverError"
             />
           </router-link>
           <div class="card-body d-flex flex-column">
@@ -117,6 +121,7 @@ import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Navigation, Pagination } from 'swiper/modules'
 import { useI18n } from 'vue-i18n'
 import StarRating from './StarRating.vue'
+import { getBookCoverUrl, handleBookCoverError } from '../utils/bookCover'
 
 // Import Swiper styles
 import 'swiper/css'
@@ -146,17 +151,6 @@ const modules = [Navigation, Pagination]
 
 const formatPrice = (price) => {
   return parseFloat(price).toFixed(2)
-}
-
-const getBookCoverUrl = (isbn) => {
-  if (isbn) {
-    return `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg`
-  }
-  return 'https://via.placeholder.com/200x300/6c757d/ffffff?text=No+Cover'
-}
-
-const handleImageError = (event) => {
-  event.target.src = 'https://via.placeholder.com/200x300/6c757d/ffffff?text=No+Cover'
 }
 
 const getCategoryIcon = (category) => {
@@ -240,6 +234,7 @@ const getCategoryIcon = (category) => {
 .book-cover-link {
   display: flex;
   justify-content: center;
+  height: 266px;
 }
 
 .book-title-link {
