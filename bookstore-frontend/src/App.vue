@@ -1,14 +1,21 @@
 <template>
   <div class="app">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary app-navbar">
       <div class="container-fluid">
         <router-link to="/" class="navbar-brand">
           <i class="bi bi-book"></i> {{ t('nav.virtualBookstore') }}
         </router-link>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <button
+          class="navbar-toggler"
+          type="button"
+          aria-controls="navbarNav"
+          :aria-expanded="mobileNavExpanded"
+          aria-label="Toggle navigation"
+          @click="mobileNavExpanded = !mobileNavExpanded"
+        >
           <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
+        <div id="navbarNav" class="collapse navbar-collapse" :class="{ show: mobileNavExpanded }">
           <ul class="navbar-nav ms-auto">
             <!-- Cart Icon (only visible when authenticated) -->
             <li class="nav-item" v-if="authStore.isAuthenticated">
@@ -77,6 +84,11 @@ const cartStore = useCartStore()
 const router = useRouter()
 const { t } = useI18n()
 const showContactModal = ref(false)
+const mobileNavExpanded = ref(false)
+
+router.afterEach(() => {
+  mobileNavExpanded.value = false
+})
 
 const logout = () => {
   authStore.logout()
@@ -98,5 +110,6 @@ body {
 
 .app-content {
   flex: 1;
+  min-width: 0;
 }
 </style>

@@ -75,7 +75,7 @@
       <div class="card shadow-sm mb-4">
         <div class="card-header"><h5 class="mb-0">{{ t('reports.topSellingBooks') }}</h5></div>
         <div v-if="salesReport.topSellingBooks.length === 0" class="card-body text-muted">{{ t('reports.noSales') }}</div>
-        <div v-else class="table-responsive">
+        <div v-else class="table-responsive" tabindex="0">
           <table class="table table-hover mb-0">
             <thead><tr><th>{{ t('reports.book') }}</th><th>{{ t('reports.author') }}</th><th>{{ t('reports.quantitySold') }}</th><th>{{ t('reports.salesAmount') }}</th></tr></thead>
             <tbody>
@@ -106,7 +106,7 @@
           <span class="badge bg-warning text-dark">{{ t('reports.threshold', { count: inventoryReport.lowStockThreshold }) }}</span>
         </div>
         <div v-if="inventoryReport.lowStockBooks.length === 0" class="card-body text-muted">{{ t('reports.noLowStock') }}</div>
-        <div v-else class="table-responsive">
+        <div v-else class="table-responsive" tabindex="0">
           <table class="table table-hover mb-0">
             <thead><tr><th>{{ t('reports.book') }}</th><th>{{ t('reports.author') }}</th><th>{{ t('reports.isbn') }}</th><th>{{ t('reports.stock') }}</th><th>{{ t('reports.unitPrice') }}</th></tr></thead>
             <tbody>

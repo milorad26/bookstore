@@ -45,7 +45,7 @@
                 <p class="mt-3 text-muted">{{ t('orders.noOrdersFound') }}</p>
               </div>
 
-              <div v-else class="table-responsive">
+              <div v-else class="table-responsive" tabindex="0">
                 <table class="table table-hover">
                   <thead>
                     <tr>
@@ -213,7 +213,7 @@
             <div class="row mb-3">
               <div class="col-12">
                 <label class="fw-bold">{{ t('orders.details.orderItems') }}:</label>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0">
                   <table class="table table-sm">
                     <thead>
                       <tr>

@@ -76,7 +76,7 @@
         <span class="spinner-border text-primary" role="status"></span>
       </div>
       <div v-else-if="rules.length === 0" class="text-center text-muted py-5">{{ t('bulkDiscountManagement.noRulesFound') }}</div>
-      <div v-else class="table-responsive">
+      <div v-else class="table-responsive" tabindex="0">
         <table class="table table-hover mb-0">
           <thead>
             <tr><th>{{ t('bulkDiscountManagement.id') }}</th><th>{{ t('bulkDiscountManagement.name') }}</th><th>{{ t('bulkDiscountManagement.quantityRange') }}</th><th>{{ t('bulkDiscountManagement.discount') }}</th><th>{{ t('bulkDiscountManagement.categoryOptional') }}</th><th>{{ t('bulkDiscountManagement.status') }}</th><th>{{ t('bulkDiscountManagement.actions') }}</th></tr>

@@ -72,7 +72,7 @@
                 <p class="mt-3 text-muted">{{ t('users.noUsersFound') }}</p>
               </div>
 
-              <div v-else class="table-responsive">
+              <div v-else class="table-responsive" tabindex="0">
                 <table class="table table-hover">
                   <thead>
                     <tr>
