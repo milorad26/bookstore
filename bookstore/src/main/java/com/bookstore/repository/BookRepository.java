@@ -110,6 +110,10 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
 
     List<Book> findByTitleContainingIgnoreCase(String title);
 
+    List<Book> findByTitleIgnoreCase(String title);
+
+    List<Book> findByDescriptionContainingIgnoreCase(String description);
+
     Optional<Book> findByTitleAndAuthor(String title, String author);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
