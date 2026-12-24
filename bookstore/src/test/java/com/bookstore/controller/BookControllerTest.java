@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -115,6 +116,7 @@ class BookControllerTest {
 
     @Test
     void aiSearch_shouldExtractCriteriaAndReturnMatchingBooks() throws Exception {
+        when(bookService.searchByCatalogTitle("mystery under $20")).thenReturn(Optional.empty());
         when(aiBookSearchService.extractCriteria("mystery under $20"))
                 .thenReturn(new AiBookSearchCriteria(List.of("mystery"), null, null, "Mystery", null,
                         new BigDecimal("20"), true, false, null));
@@ -135,7 +137,46 @@ class BookControllerTest {
     }
 
     @Test
+    void aiSearch_shouldReturnExactSerbianCatalogTitleWithoutTranslatingIt() throws Exception {
+        when(bookService.searchByCatalogTitle("Besnilo")).thenReturn(Optional.of(
+                new AiBookSearchResponse(
+                        List.of(new AiBookSearchResult(testBookDTO1, List.of("title"))),
+                        List.of())));
+
+        mockMvc.perform(post("/api/books/ai-search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("query", "Besnilo"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exactMatches[0].matchedCriteria[0]", is("title")))
+                .andExpect(jsonPath("$.alternatives", hasSize(0)));
+
+        verify(bookService).searchByCatalogTitle("Besnilo");
+        verifyNoInteractions(aiBookSearchService);
+        verify(bookService, never()).searchBooks(any(AiBookSearchCriteria.class));
+    }
+
+    @Test
+    void aiSearch_shouldReturnSerbianDescriptionPhraseMatchesBeforeCallingAi() throws Exception {
+        when(bookService.searchByCatalogDescription("potrazi za slobodom")).thenReturn(Optional.of(
+                new AiBookSearchResponse(
+                        List.of(new AiBookSearchResult(testBookDTO1, List.of("description"))),
+                        List.of())));
+
+        mockMvc.perform(post("/api/books/ai-search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("query", "potrazi za slobodom"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exactMatches[0].matchedCriteria[0]", is("description")))
+                .andExpect(jsonPath("$.alternatives", hasSize(0)));
+
+        verify(bookService).searchByCatalogDescription("potrazi za slobodom");
+        verifyNoInteractions(aiBookSearchService);
+        verify(bookService, never()).searchBooks(any(AiBookSearchCriteria.class));
+    }
+
+    @Test
     void aiSearch_shouldPreserveServiceUnavailableStatus() throws Exception {
+        when(bookService.searchByCatalogTitle("mystery under $20")).thenReturn(Optional.empty());
         when(aiBookSearchService.extractCriteria("mystery under $20"))
                 .thenThrow(new ResponseStatusException(
                         org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,

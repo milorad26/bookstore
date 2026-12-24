@@ -23,13 +23,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import com.bookstore.exception.ResourceNotFoundException;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class BookService {
+
+    private static final Pattern SINGLE_TITLE_TERM = Pattern.compile("(?U)[\\p{L}\\p{M}\\p{N}]+");
+    private static final Pattern TITLE_FRAGMENT = Pattern.compile(
+            "(?U)[\\p{L}\\p{M}\\p{N}]+(?:\\s+[\\p{L}\\p{M}\\p{N}]+)*");
+    private static final int MIN_TITLE_TERM_LENGTH = 4;
 
     private static final Map<String, String> GENRE_SYNONYMS = Map.ofEntries(
             Map.entry("mysteries", "mystery"),
@@ -88,6 +95,48 @@ public class BookService {
 
         List<Book> limitedAlternatives = alternatives.values().stream().limit(20).toList();
         return new AiBookSearchResponse(List.of(), toAiResults(limitedAlternatives, normalized));
+    }
+
+    public Optional<AiBookSearchResponse> searchByCatalogTitle(String query) {
+        if (query == null || query.isBlank()) {
+            return Optional.empty();
+        }
+
+        String titleQuery = query.trim();
+        List<Book> books = bookRepository.findByTitleIgnoreCase(titleQuery);
+        if (books.isEmpty() && isTitleFragment(titleQuery)) {
+            books = bookRepository.findByTitleContainingIgnoreCase(titleQuery);
+        }
+
+        List<AiBookSearchResult> matches = books.stream()
+                .map(book -> new AiBookSearchResult(convertToDTO(book), List.of("title")))
+                .toList();
+        return matches.isEmpty()
+                ? Optional.empty()
+                : Optional.of(new AiBookSearchResponse(matches, List.of()));
+    }
+
+    public Optional<AiBookSearchResponse> searchByCatalogDescription(String query) {
+        if (query == null || query.isBlank() || !isTitleFragment(query.trim())) {
+            return Optional.empty();
+        }
+
+        List<Book> books = bookRepository.findByDescriptionContainingIgnoreCase(query.trim());
+        List<AiBookSearchResult> matches = books.stream()
+                .map(book -> new AiBookSearchResult(convertToDTO(book), List.of("description")))
+                .toList();
+        return matches.isEmpty()
+                ? Optional.empty()
+                : Optional.of(new AiBookSearchResponse(matches, List.of()));
+    }
+
+    private boolean isTitleFragment(String query) {
+        if (!TITLE_FRAGMENT.matcher(query).matches()) {
+            return false;
+        }
+        return java.util.Arrays.stream(query.split("\\s+"))
+                .filter(term -> SINGLE_TITLE_TERM.matcher(term).matches())
+                .anyMatch(term -> term.codePointCount(0, term.length()) >= MIN_TITLE_TERM_LENGTH);
     }
 
     private org.springframework.data.domain.Page<Book> searchByCriteria(

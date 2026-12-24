@@ -120,6 +120,16 @@ class BookRepositoryTest {
     }
 
     @Test
+    void findByDescriptionContainingIgnoreCase_shouldMatchSerbianPhraseOnly() {
+        testBook1.setDescription("Priča o odrastanju i potrazi za slobodom.");
+        entityManager.flush();
+
+        List<Book> books = bookRepository.findByDescriptionContainingIgnoreCase("potrazi za slobodom");
+
+        assertThat(books).containsExactly(testBook1);
+    }
+
+    @Test
     void testSearchBooks_ShouldApplyCombinedFiltersAndPagination() {
         var page = bookRepository.searchBooks(
                 "clean", "martin", "235088",

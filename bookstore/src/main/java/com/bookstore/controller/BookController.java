@@ -69,6 +69,14 @@ public class BookController {
     @Operation(summary = "Search books using a natural-language request")
     @PostMapping("/ai-search")
     public ResponseEntity<AiBookSearchResponse> aiSearch(@Valid @RequestBody AiBookSearchRequest request) {
+        var catalogTitleMatches = bookService.searchByCatalogTitle(request.query());
+        if (catalogTitleMatches.isPresent()) {
+            return ResponseEntity.ok(catalogTitleMatches.get());
+        }
+        var catalogDescriptionMatches = bookService.searchByCatalogDescription(request.query());
+        if (catalogDescriptionMatches.isPresent()) {
+            return ResponseEntity.ok(catalogDescriptionMatches.get());
+        }
         var criteria = aiBookSearchService.extractCriteria(request.query());
         return ResponseEntity.ok(bookService.searchBooks(criteria));
     }

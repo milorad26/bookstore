@@ -267,6 +267,110 @@ class BookServiceTest {
     }
 
     @Test
+    void searchByCatalogTitle_shouldReturnExactTitleMatchWithoutAiCriteria() {
+        testBook1.setTitle("Besnilo");
+        when(bookRepository.findByTitleIgnoreCase("Besnilo")).thenReturn(List.of(testBook1));
+
+        var result = bookService.searchByCatalogTitle("  Besnilo  ");
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().exactMatches()).hasSize(1);
+        assertThat(result.orElseThrow().exactMatches().get(0).book().getTitle()).isEqualTo("Besnilo");
+        assertThat(result.orElseThrow().exactMatches().get(0).matchedCriteria()).containsExactly("title");
+        assertThat(result.orElseThrow().alternatives()).isEmpty();
+        verify(bookRepository).findByTitleIgnoreCase("Besnilo");
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldFindSingleSerbianTitleTerm() {
+        testBook1.setTitle("Anđeo atentata");
+        when(bookRepository.findByTitleIgnoreCase("Anđeo")).thenReturn(List.of());
+        when(bookRepository.findByTitleContainingIgnoreCase("Anđeo")).thenReturn(List.of(testBook1));
+
+        var result = bookService.searchByCatalogTitle("Anđeo");
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().exactMatches()).extracting(match -> match.book().getTitle())
+                .containsExactly("Anđeo atentata");
+        assertThat(result.orElseThrow().exactMatches().get(0).matchedCriteria()).containsExactly("title");
+        verify(bookRepository).findByTitleContainingIgnoreCase("Anđeo");
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldFindSingleTermFromHazarskiRecnik() {
+        testBook1.setTitle("Hazarski rečnik");
+        when(bookRepository.findByTitleIgnoreCase("Hazarski")).thenReturn(List.of());
+        when(bookRepository.findByTitleContainingIgnoreCase("Hazarski")).thenReturn(List.of(testBook1));
+
+        var result = bookService.searchByCatalogTitle("Hazarski");
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().exactMatches()).extracting(match -> match.book().getTitle())
+                .containsExactly("Hazarski rečnik");
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldFindMultiwordPartialTitle() {
+        testBook1.setTitle("Uspon i pad");
+        when(bookRepository.findByTitleIgnoreCase("uspon i")).thenReturn(List.of());
+        when(bookRepository.findByTitleContainingIgnoreCase("uspon i")).thenReturn(List.of(testBook1));
+
+        var result = bookService.searchByCatalogTitle("uspon i");
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().exactMatches()).extracting(match -> match.book().getTitle())
+                .containsExactly("Uspon i pad");
+        verify(bookRepository).findByTitleContainingIgnoreCase("uspon i");
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldNotRunBroadSearchForShortSingleTerm() {
+        when(bookRepository.findByTitleIgnoreCase("The")).thenReturn(List.of());
+
+        assertThat(bookService.searchByCatalogTitle("The")).isEmpty();
+        verify(bookRepository, never()).findByTitleContainingIgnoreCase(anyString());
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldNotRunTitleSubstringSearchForNaturalLanguageCriteria() {
+        when(bookRepository.findByTitleIgnoreCase("mystery under $20")).thenReturn(List.of());
+
+        assertThat(bookService.searchByCatalogTitle("mystery under $20")).isEmpty();
+        verify(bookRepository, never()).findByTitleContainingIgnoreCase(anyString());
+    }
+
+    @Test
+    void searchByCatalogTitle_shouldReturnEmptyWhenCatalogHasNoMatchingTitle() {
+        when(bookRepository.findByTitleIgnoreCase("Unknown Book")).thenReturn(List.of());
+
+        assertThat(bookService.searchByCatalogTitle("Unknown Book")).isEmpty();
+    }
+
+    @Test
+    void searchByCatalogDescription_shouldReturnOnlyBooksContainingTheSerbianPhrase() {
+        testBook1.setTitle("Serbian novel");
+        testBook1.setDescription("Priča o odrastanju i potrazi za slobodom.");
+        when(bookRepository.findByDescriptionContainingIgnoreCase("potrazi za slobodom"))
+                .thenReturn(List.of(testBook1));
+
+        var result = bookService.searchByCatalogDescription("potrazi za slobodom");
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().exactMatches()).extracting(match -> match.book().getTitle())
+                .containsExactly("Serbian novel");
+        assertThat(result.orElseThrow().exactMatches().get(0).matchedCriteria())
+                .containsExactly("description");
+        assertThat(result.orElseThrow().alternatives()).isEmpty();
+        verify(bookRepository).findByDescriptionContainingIgnoreCase("potrazi za slobodom");
+    }
+
+    @Test
+    void searchByCatalogDescription_shouldNotTreatNaturalLanguageFiltersAsDescriptionFragments() {
+        assertThat(bookService.searchByCatalogDescription("mystery under $20")).isEmpty();
+        verify(bookRepository, never()).findByDescriptionContainingIgnoreCase(anyString());
+    }
+
+    @Test
     void getCatalogPage_shouldNormalizeFiltersAndAllowEmptyFilteredResults() {
         when(bookRepository.searchBooks(any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
