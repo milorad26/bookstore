@@ -8,7 +8,7 @@ export default {
     loadUsers: 'Could not load users.', saveUser: 'Could not save the user.', deleteUser: 'Could not delete the user.',
     loadOrders: 'Could not load orders.', confirmOrder: 'Could not confirm the order.', cancelOrder: 'Could not cancel the order.',
     deliverOrder: 'Could not update the order delivery status.', refundOrder: 'Could not refund the order.', deleteOrder: 'Could not delete the order.',
-    loadBooks: 'Could not load books.', searchBooks: 'Could not search books.', saveBook: 'Could not save the book.', deleteBook: 'Could not delete the book.', restockAlerts: 'Could not update the restock notification.',
+    loadBooks: 'Could not load books.', searchBooks: 'Could not search books.', createGiftCard: 'Could not start gift card checkout.', completeGiftCard: 'Could not confirm gift card payment.', saveBook: 'Could not save the book.', deleteBook: 'Could not delete the book.', restockAlerts: 'Could not update the restock notification.',
     createPayment: 'Could not start payment.', paymentNotConfigured: 'Payments are not configured. Set STRIPE_SECRET_KEY for the backend and restart it.',
     adminOnly: 'Administrator access is required.', unknown: 'An unexpected error occurred.'
   },
@@ -20,6 +20,7 @@ export default {
     profile: 'Profile',
     welcome: 'Welcome',
     logout: 'Logout',
+    giftCards: 'Gift cards',
     contact: 'Contact us'
   },
   footer: {
@@ -96,6 +97,30 @@ export default {
     cancelRestockAlert: 'Cancel notification',
     restockAlertAdded: 'We will email you when this book is back in stock.',
     restockAlertRemoved: 'Restock notification cancelled.'
+  },
+  giftCards: {
+    eyebrow: 'A thoughtful gift',
+    title: 'Give them a story to choose',
+    intro: 'Send a digital bookstore gift card by email. The recipient can use its balance across multiple orders.',
+    chooseAmount: 'Choose an amount',
+    recipientEmail: 'Recipient email',
+    recipientName: 'Recipient name (optional)',
+    message: 'Personal message (optional)',
+    deliveryNote: 'Gift cards are delivered by email after Stripe confirms payment. Balances do not expire.',
+    buyButton: 'Buy ${amount} gift card',
+    redirecting: 'Opening secure checkout...',
+    paymentSuccess: 'Payment confirmed. The gift card has been emailed to the recipient.',
+    deliveryPending: 'Payment confirmed. Email delivery is being retried; the recipient should receive the card shortly.',
+    paymentCancelled: 'Payment was cancelled. No gift card was charged.',
+    redeemAtCheckout: 'Have a gift card?',
+    codePlaceholder: 'Enter gift card code',
+    validating: 'Checking...',
+    applyCode: 'Apply',
+    removeCode: 'Remove',
+    balanceAvailable: 'Available balance: ${amount}',
+    codeApplied: 'Gift card code applied.',
+    invalidCode: 'This gift card code is invalid or has no available balance.',
+    giftCardCredit: 'Gift card credit'
   },
   bookDetails: {
     backToShop: 'Back to shop',
@@ -284,6 +309,8 @@ export default {
       shippingFee: 'Shipping Fee',
       bulkDiscount: 'Bulk Discount',
       couponDiscount: 'Coupon Discount',
+      giftCardCredit: 'Gift card credit applied',
+      amountPaid: 'Amount paid',
       total: 'Total'
     },
     delete: {

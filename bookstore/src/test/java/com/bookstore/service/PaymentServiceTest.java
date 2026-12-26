@@ -2,6 +2,7 @@ package com.bookstore.service;
 
 import com.bookstore.dto.PaymentSessionResponse;
 import com.bookstore.model.Book;
+import com.bookstore.model.GiftCard;
 import com.bookstore.model.Order;
 import com.bookstore.model.OrderItem;
 import com.bookstore.model.OrderStatus;
@@ -126,6 +127,29 @@ class PaymentServiceTest {
     }
 
     @Test
+    void testCreateCheckoutSession_FullyGiftCardFundedOrderCompletesWithoutStripe() throws StripeException {
+        GiftCard giftCard = new GiftCard();
+        giftCard.setId(17L);
+        testOrder.setGiftCard(giftCard);
+        testOrder.setGiftCardAmount(new BigDecimal("85.98"));
+        ReflectionTestUtils.setField(paymentService, "stripeApiKey", null);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PaymentSessionResponse response = paymentService.createCheckoutSession(1L);
+
+        assertThat(response.getSessionId()).isNull();
+        assertThat(response.getSessionUrl())
+                .isEqualTo("http://localhost:5173/orders?gift_card_paid=true&order_id=1");
+        assertThat(testOrder.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(testOrder.getPaymentIntentId()).isEqualTo("gift-card:17");
+        assertThat(testOrder.getReservationExpiresAt()).isNull();
+        verify(orderRepository, atLeastOnce()).save(testOrder);
+        verify(couponService).generateCouponForOrder(testOrder);
+        verify(emailService).sendOrderConfirmationEmail(testOrder);
+    }
+
+    @Test
     void testCreateCheckoutSession_ReusesAnOpenStripeSession() throws StripeException {
         testOrder.setCheckoutSessionId("cs_existing");
         testOrder.setReservationExpiresAt(LocalDateTime.now().plusMinutes(20));
@@ -191,12 +215,15 @@ class PaymentServiceTest {
     @Test
     void testCreateCheckoutSession_WithoutStripeKeyFailsBeforeChangingOrder() {
         ReflectionTestUtils.setField(paymentService, "stripeApiKey", " ");
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
 
         assertThatThrownBy(() -> paymentService.createCheckoutSession(1L))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("STRIPE_SECRET_KEY");
 
-        verifyNoInteractions(orderRepository);
+        verify(orderRepository).findByIdForUpdate(1L);
+        assertThat(testOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(testOrder.getPaymentIntentId()).isNull();
     }
 
     @Test

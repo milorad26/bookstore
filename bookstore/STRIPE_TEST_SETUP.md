@@ -37,6 +37,7 @@ Windows PowerShell:
 ```powershell
 $env:STRIPE_SECRET_KEY="sk_test_your_secret_key_here"
 $env:STRIPE_PUBLISHABLE_KEY="pk_test_your_publishable_key_here"
+$env:GIFT_CARD_ENCRYPTION_KEY="a-long-random-secret-kept-stable-between-deployments"
 ```
 
 **Option B: Direct in application.yml**
@@ -105,6 +106,19 @@ Stripe provides test credit card numbers that simulate different scenarios:
 - See all test payments in real-time
 - View customer details, amounts, status
 - Test webhooks and events
+
+## 🎁 Gift Card Checkout
+
+Gift cards can be purchased for **$10, $25, $50, or $100** from the Gift Cards link in the storefront. Stripe charges the purchaser; after payment is verified, the recipient receives a single-use-at-a-time code by email. A code can be used across multiple orders, and unused balance is returned when an unpaid order is cancelled or its checkout reservation expires. Gift card balances currently do not expire.
+
+For reliable delivery even when the buyer closes the Stripe return page, configure a Stripe webhook:
+
+1. In Stripe Dashboard, add a webhook endpoint at `https://<your-backend-host>/api/gift-cards/webhook`.
+2. Subscribe to `checkout.session.completed`.
+3. Set `STRIPE_WEBHOOK_SECRET` to the endpoint signing secret (`whsec_...`).
+4. For local testing, use the Stripe CLI to forward `checkout.session.completed` to `http://localhost:8080/api/gift-cards/webhook` and set the printed signing secret as `STRIPE_WEBHOOK_SECRET`.
+
+Set `GIFT_CARD_ENCRYPTION_KEY` to a long, stable secret in each environment. It protects the voucher code while the email is queued for delivery and retry. Keep it unchanged and backed up; losing it prevents unsent gift card emails from being recovered. If unset, the backend derives the encryption key from the resolved `jwt.secret` setting (the local profile has a development-only default).
 
 ---
 

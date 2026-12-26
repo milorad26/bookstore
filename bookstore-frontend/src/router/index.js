@@ -39,6 +39,12 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/gift-cards',
+    name: 'GiftCards',
+    component: () => import('../pages/GiftCards.vue'),
+    meta: { requiresAuth: false }
+  },
+  {
     path: '/profile',
     name: 'Profile',
     component: () => import('../pages/Profile.vue'),
@@ -119,7 +125,8 @@ router.beforeEach((to, from, next) => {
       next()
     }
   } else if ((to.name === 'Login' || to.name === 'Register') && authStore.isAuthenticated) {
-    next('/')
+    const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : '/'
+    next(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } else {
     next()
   }

@@ -225,6 +225,10 @@
                     <td>${{ formatPrice(item.price) }}</td>
                     <td>${{ formatPrice(item.subtotal) }}</td>
                   </tr>
+                  <tr v-if="selectedOrder.giftCardAmount > 0" class="text-success">
+                    <td colspan="4">{{ t('orders.details.giftCardCredit') }}</td>
+                    <td>-${{ formatPrice(selectedOrder.giftCardAmount) }}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -262,12 +266,24 @@
                     </span>
                     <span>-${{ formatPrice(selectedOrder.discountAmount) }}</span>
                   </div>
+
+                  <div v-if="selectedOrder.giftCardAmount > 0"
+                       class="d-flex justify-content-between mb-2 text-success">
+                    <span>{{ t('orders.details.giftCardCredit') }}:</span>
+                    <span>-${{ formatPrice(selectedOrder.giftCardAmount) }}</span>
+                  </div>
                   
                   <hr>
                   
                   <div class="d-flex justify-content-between">
                     <strong class="fs-5">{{ t('orders.details.total') || 'Total' }}:</strong>
                     <strong class="fs-5 text-success">${{ formatPrice(selectedOrder.totalAmount) }}</strong>
+                  </div>
+                  <div v-if="selectedOrder.giftCardAmount > 0" class="d-flex justify-content-between mt-2">
+                    <strong>{{ t('orders.details.amountPaid') }}:</strong>
+                    <strong class="text-success">
+                      ${{ formatPrice(selectedOrder.totalAmount - selectedOrder.giftCardAmount) }}
+                    </strong>
                   </div>
                 </div>
               </div>

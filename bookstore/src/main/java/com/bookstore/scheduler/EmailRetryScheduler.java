@@ -3,6 +3,7 @@ package com.bookstore.scheduler;
 import com.bookstore.model.Order;
 import com.bookstore.repository.OrderRepository;
 import com.bookstore.service.EmailService;
+import com.bookstore.service.GiftCardService;
 import com.bookstore.service.RestockAlertService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ public class EmailRetryScheduler {
     private final OrderRepository orderRepository;
     private final EmailService emailService;
     private final RestockAlertService restockAlertService;
+    private final GiftCardService giftCardService;
 
     /**
      * Runs every 1 minute to retry sending confirmation emails for paid orders.
@@ -104,5 +106,10 @@ public class EmailRetryScheduler {
     @Scheduled(fixedRate = 60000)
     public void sendRestockAlerts() {
         restockAlertService.notifyForAvailableBooks();
+    }
+
+    @Scheduled(fixedRate = 60000)
+    public void retryGiftCardDeliveryEmails() {
+        giftCardService.retryPendingDeliveryEmails();
     }
 }

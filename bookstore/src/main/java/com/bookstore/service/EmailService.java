@@ -137,6 +137,39 @@ public class EmailService {
         }
     }
 
+    public void sendGiftCardEmail(String recipientEmail, String recipientName, String giftMessage,
+                                  BigDecimal amount, String code) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(recipientEmail);
+            helper.setSubject("Your Virtual Bookstore gift card");
+            String greeting = recipientName == null || recipientName.isBlank()
+                    ? "Hello!"
+                    : "Hello " + recipientName + "!";
+            String escapedName = escapeHtml(greeting);
+            String escapedMessage = giftMessage == null || giftMessage.isBlank()
+                    ? ""
+                    : "<p><strong>A message for you:</strong><br>"
+                    + escapeHtml(giftMessage).replace("\r\n", "<br>").replace("\n", "<br>") + "</p>";
+            String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'></head>"
+                    + "<body style='font-family:Arial,sans-serif;color:#333'>"
+                    + "<h1>A gift for you!</h1><p>" + escapedName + "</p>"
+                    + "<p>You have received a $" + amount.toPlainString()
+                    + " Virtual Bookstore gift card.</p>" + escapedMessage
+                    + "<p>Use this code at checkout:</p><p style='font-size:22px;font-weight:bold;letter-spacing:2px'>"
+                    + escapeHtml(code) + "</p><p>Gift card balances do not expire. Keep this code safe.</p>"
+                    + "</body></html>";
+            helper.setText("You have received a $" + amount.toPlainString()
+                    + " Virtual Bookstore gift card. Use code " + code + " at checkout.", html);
+            mailSender.send(message);
+            log.info("Gift card delivery sent for recipient {}", recipientEmail);
+        } catch (MessagingException e) {
+            throw new MailSendException("Failed to prepare gift card delivery email", e);
+        }
+    }
+
     private String buildBilingualOrderConfirmationEmail(Order order) {
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
         Locale localeEn = Locale.ENGLISH;
@@ -144,6 +177,9 @@ public class EmailService {
         
         String firstName = order.getUser().getFirstName();
         String lastName = order.getUser().getLastName();
+        BigDecimal giftCardAmount = order.getGiftCardAmount() != null
+                ? order.getGiftCardAmount() : BigDecimal.ZERO;
+        BigDecimal amountPaid = order.getTotalAmount().subtract(giftCardAmount);
         
         StringBuilder html = new StringBuilder();
         html.append("<!DOCTYPE html>");
@@ -249,6 +285,7 @@ public class EmailService {
             html.append("</div>");
             html.append("</div>");
         }
+        appendGiftCardItem(html, giftCardAmount, localeEn);
         
         // Calculate delivery fee correctly (accounting for discounts already applied to totalAmount)
         BigDecimal discountAmount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
@@ -300,6 +337,7 @@ public class EmailService {
         html.append("<span>").append(messageSource.getMessage("email.order.total", null, localeEn)).append(":</span>");
         html.append("<span style='color: #2e7d32;'>$").append(order.getTotalAmount()).append("</span>");
         html.append("</div>");
+        appendGiftCardSummary(html, giftCardAmount, amountPaid, localeEn);
         html.append("</div>");
         
         html.append("</div>"); // order-details
@@ -373,6 +411,7 @@ public class EmailService {
             html.append("</div>");
             html.append("</div>");
         }
+        appendGiftCardItem(html, giftCardAmount, localeSr);
         
         // Calculate delivery fee correctly (accounting for discounts already applied to totalAmount)
         BigDecimal discountAmountSr = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
@@ -424,6 +463,7 @@ public class EmailService {
         html.append("<span>").append(messageSource.getMessage("email.order.total", null, localeSr)).append(":</span>");
         html.append("<span style='color: #2e7d32;'>$").append(order.getTotalAmount()).append("</span>");
         html.append("</div>");
+        appendGiftCardSummary(html, giftCardAmount, amountPaid, localeSr);
         html.append("</div>");
         
         html.append("</div>"); // order-details
@@ -452,6 +492,35 @@ public class EmailService {
         html.append("</html>");
         
         return html.toString();
+    }
+
+    private void appendGiftCardItem(StringBuilder html, BigDecimal giftCardAmount, Locale locale) {
+        if (giftCardAmount.signum() <= 0) {
+            return;
+        }
+        html.append("<div class='order-item'>");
+        html.append("<div class='order-item-title'>")
+                .append(messageSource.getMessage("email.order.giftcard", null, locale))
+                .append("</div>");
+        html.append("<div class='order-item-details'>-$")
+                .append(giftCardAmount)
+                .append("</div>");
+        html.append("</div>");
+    }
+
+    private void appendGiftCardSummary(StringBuilder html, BigDecimal giftCardAmount,
+                                       BigDecimal amountPaid, Locale locale) {
+        if (giftCardAmount.signum() <= 0) {
+            return;
+        }
+        html.append("<div style='display: flex; justify-content: space-between; margin-bottom: 10px; color: #4CAF50;'>");
+        html.append("<span>").append(messageSource.getMessage("email.order.giftcard", null, locale)).append(":</span>");
+        html.append("<span>-$").append(giftCardAmount).append("</span>");
+        html.append("</div>");
+        html.append("<div style='display: flex; justify-content: space-between; padding-top: 10px; border-top: 2px solid #4CAF50; font-weight: bold; font-size: 18px;'>");
+        html.append("<span>").append(messageSource.getMessage("email.order.amountpaid", null, locale)).append(":</span>");
+        html.append("<span style='color: #2e7d32;'>$").append(amountPaid).append("</span>");
+        html.append("</div>");
     }
 
     public void sendWelcomeEmail(String username, String email, String firstName, String lastName, String loginUrl) {
