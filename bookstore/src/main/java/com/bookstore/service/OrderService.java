@@ -42,6 +42,7 @@ public class OrderService {
     private final EmailService emailService;
     private final CouponService couponService;
     private final BulkDiscountService bulkDiscountService;
+    private final GiftCardService giftCardService;
 
     @Value("${app.checkout.delivery-fee:4.00}")
     private BigDecimal checkoutDeliveryFee;
@@ -141,6 +142,7 @@ public class OrderService {
         if (existingOrder != null && isReservationExpired(existingOrder, now)) {
             restoreStock(existingOrder);
             releaseCouponReservation(existingOrder);
+            giftCardService.releaseOrderReservation(existingOrder);
             existingOrder.setStatus(OrderStatus.CANCELLED);
             orderRepository.save(existingOrder);
             existingOrder = null;
@@ -221,12 +223,19 @@ public class OrderService {
             
             // Apply the coupon
             couponService.applyCoupon(savedOrder, request.getCouponCode());
-            
+            if (hasGiftCardCode(request.getGiftCardCode())) {
+                giftCardService.reserveForOrder(savedOrder, request.getGiftCardCode());
+                orderRepository.save(savedOrder);
+            }
             return convertToDTO(savedOrder);
         }
 
         // Save the order without coupon
         Order savedOrder = orderRepository.save(order);
+        if (hasGiftCardCode(request.getGiftCardCode())) {
+            giftCardService.reserveForOrder(savedOrder, request.getGiftCardCode());
+            orderRepository.save(savedOrder);
+        }
 
         return convertToDTO(savedOrder);
     }
@@ -237,6 +246,7 @@ public class OrderService {
         
         // Restore stock from existing order items before updating
         restoreStock(existingOrder);
+        giftCardService.releaseOrderReservation(existingOrder);
         
         // Revert previously applied coupon if any (only if it was used in THIS order)
         if (existingOrder.getAppliedCoupon() != null) {
@@ -317,6 +327,10 @@ public class OrderService {
             
             // Apply the coupon
             couponService.applyCoupon(savedOrder, request.getCouponCode());
+            if (hasGiftCardCode(request.getGiftCardCode())) {
+                giftCardService.reserveForOrder(savedOrder, request.getGiftCardCode());
+                orderRepository.save(savedOrder);
+            }
             
             log.info("Successfully updated and applied coupon to existing order {} for user {}", 
                 savedOrder.getId(), request.getUserId());
@@ -325,6 +339,10 @@ public class OrderService {
         
         // Save the updated order
         Order updatedOrder = orderRepository.save(existingOrder);
+        if (hasGiftCardCode(request.getGiftCardCode())) {
+            giftCardService.reserveForOrder(updatedOrder, request.getGiftCardCode());
+            orderRepository.save(updatedOrder);
+        }
         log.info("Successfully updated existing order {} for user {}", updatedOrder.getId(), request.getUserId());
         
         return convertToDTO(updatedOrder);
@@ -384,6 +402,7 @@ public class OrderService {
 
             restoreStock(order);
             releaseCouponReservation(order);
+            giftCardService.releaseOrderReservation(order);
             order.setStatus(OrderStatus.CANCELLED);
             orderRepository.save(order);
             expiredCount++;
@@ -413,6 +432,7 @@ public class OrderService {
             restoreStock(order);
             if (currentStatus == OrderStatus.PENDING || currentStatus == OrderStatus.CONFIRMED) {
                 releaseCouponReservation(order);
+                giftCardService.releaseOrderReservation(order);
             }
         }
 
@@ -471,16 +491,19 @@ public class OrderService {
                 messageSource.getMessage("order.refund.nopayment", null, locale));
         }
 
-        // Process refund through Stripe
-        try {
-            paymentService.refundPayment(order.getPaymentIntentId());
-        } catch (StripeException e) {
-            throw new RuntimeException(
-                messageSource.getMessage("order.refund.failed", new Object[]{e.getMessage()}, locale), e);
+        // Fully gift-card-funded orders have no Stripe payment to refund.
+        if (!order.getPaymentIntentId().startsWith("gift-card:")) {
+            try {
+                paymentService.refundPayment(order.getPaymentIntentId());
+            } catch (StripeException e) {
+                throw new RuntimeException(
+                    messageSource.getMessage("order.refund.failed", new Object[]{e.getMessage()}, locale), e);
+            }
         }
 
         // Restore stock when refunding
         restoreStock(order);
+        giftCardService.refundOrderCredit(order);
 
         // Update status to REFUNDED
         return updateOrderStatus(orderId, OrderStatus.REFUNDED);
@@ -502,6 +525,7 @@ public class OrderService {
         if (order.getStatus() == OrderStatus.PENDING) {
             restoreStock(order);
             releaseCouponReservation(order);
+            giftCardService.releaseOrderReservation(order);
         }
 
         orderRepository.deleteById(id);
@@ -570,6 +594,9 @@ public class OrderService {
         if (!Objects.equals(appliedCouponCode, request.getCouponCode())) {
             return false;
         }
+        if (!giftCardService.matchesCode(order, request.getGiftCardCode())) {
+            return false;
+        }
 
         Map<List<String>, Integer> requestedQuantities = new HashMap<>();
         for (CreateOrderItemRequest item : itemRequests) {
@@ -591,6 +618,10 @@ public class OrderService {
             return !order.getReservationExpiresAt().isAfter(now);
         }
         return order.getOrderDate() != null && !order.getOrderDate().isAfter(now.minusHours(24));
+    }
+
+    private boolean hasGiftCardCode(String code) {
+        return code != null && !code.isBlank();
     }
 
     private boolean isLegacyCheckoutSessionActive(Order order, LocalDateTime now) {
@@ -622,6 +653,9 @@ public class OrderService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discounts = (order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO)
                 .add(order.getBulkDiscountAmount() != null ? order.getBulkDiscountAmount() : BigDecimal.ZERO);
+        BigDecimal giftCardAmount = order.getGiftCardAmount() != null
+                ? order.getGiftCardAmount() : BigDecimal.ZERO;
+        dto.setGiftCardAmount(giftCardAmount);
         dto.setDeliveryFee(order.getTotalAmount().add(discounts).subtract(itemSubtotal));
         dto.setStatus(order.getStatus());
         dto.setShippingAddress(order.getShippingAddress());

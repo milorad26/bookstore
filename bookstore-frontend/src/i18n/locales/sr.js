@@ -8,7 +8,7 @@ export default {
     loadUsers: 'Nije moguće učitati korisnike.', saveUser: 'Nije moguće sačuvati korisnika.', deleteUser: 'Nije moguće obrisati korisnika.',
     loadOrders: 'Nije moguće učitati porudžbine.', confirmOrder: 'Nije moguće potvrditi porudžbinu.', cancelOrder: 'Nije moguće otkazati porudžbinu.',
     deliverOrder: 'Nije moguće ažurirati status isporuke.', refundOrder: 'Nije moguće refundirati porudžbinu.', deleteOrder: 'Nije moguće obrisati porudžbinu.',
-    loadBooks: 'Nije moguće učitati knjige.', searchBooks: 'Nije moguće pretražiti knjige.', saveBook: 'Nije moguće sačuvati knjigu.', deleteBook: 'Nije moguće obrisati knjigu.', restockAlerts: 'Nije moguće izmeniti obaveštenje o dostupnosti.',
+    loadBooks: 'Nije moguće učitati knjige.', searchBooks: 'Nije moguće pretražiti knjige.', createGiftCard: 'Nije moguće pokrenuti kupovinu poklon-kartice.', completeGiftCard: 'Nije moguće potvrditi plaćanje poklon-kartice.', saveBook: 'Nije moguće sačuvati knjigu.', deleteBook: 'Nije moguće obrisati knjigu.', restockAlerts: 'Nije moguće izmeniti obaveštenje o dostupnosti.',
     createPayment: 'Nije moguće pokrenuti plaćanje.', paymentNotConfigured: 'Plaćanje nije podešeno. Postavite STRIPE_SECRET_KEY za backend i ponovo ga pokrenite.',
     adminOnly: 'Potreban je administratorski pristup.', unknown: 'Došlo je do neočekivane greške.'
   },
@@ -20,6 +20,7 @@ export default {
     profile: 'Profil',
     welcome: 'Dobrodošli',
     logout: 'Odjava',
+    giftCards: 'Poklon-kartice',
     contact: 'Kontakt'
   },
   footer: {
@@ -96,6 +97,30 @@ export default {
     cancelRestockAlert: 'Otkaži obaveštenje',
     restockAlertAdded: 'Poslaćemo vam imejl kada knjiga ponovo bude dostupna.',
     restockAlertRemoved: 'Obaveštenje o dostupnosti je otkazano.'
+  },
+  giftCards: {
+    eyebrow: 'Poklon od srca',
+    title: 'Poklonite priču po izboru',
+    intro: 'Pošaljite digitalnu poklon-karticu knjižare imejlom. Primalac može iskoristiti stanje tokom više porudžbina.',
+    chooseAmount: 'Izaberite iznos',
+    recipientEmail: 'Imejl primaoca',
+    recipientName: 'Ime primaoca (opciono)',
+    message: 'Lična poruka (opciono)',
+    deliveryNote: 'Poklon-kartica se šalje imejlom nakon potvrde uplate putem Stripe-a. Stanje ne ističe.',
+    buyButton: 'Kupi poklon-karticu od ${amount}',
+    redirecting: 'Otvaranje bezbednog plaćanja...',
+    paymentSuccess: 'Uplata je potvrđena. Poklon-kartica je poslata primaocu imejlom.',
+    deliveryPending: 'Uplata je potvrđena. Slanje imejla se ponavlja; primalac bi uskoro trebalo da dobije karticu.',
+    paymentCancelled: 'Plaćanje je otkazano. Poklon-kartica nije naplaćena.',
+    redeemAtCheckout: 'Imate poklon-karticu?',
+    codePlaceholder: 'Unesite kod poklon-kartice',
+    validating: 'Provera...',
+    applyCode: 'Primeni',
+    removeCode: 'Ukloni',
+    balanceAvailable: 'Dostupno stanje: ${amount}',
+    codeApplied: 'Kod poklon-kartice je primenjen.',
+    invalidCode: 'Kod poklon-kartice nije važeći ili nema raspoloživo stanje.',
+    giftCardCredit: 'Kredit poklon-kartice'
   },
   bookDetails: {
     backToShop: 'Nazad u knjižaru',
@@ -282,6 +307,8 @@ export default {
       shippingFee: 'Troškovi Dostave',
       bulkDiscount: 'Popust za Količinu',
       couponDiscount: 'Kupon Popust',
+      giftCardCredit: 'Iskorišćen iznos sa poklon kartice',
+      amountPaid: 'Plaćeno',
       total: 'Ukupno'
     },
     delete: {

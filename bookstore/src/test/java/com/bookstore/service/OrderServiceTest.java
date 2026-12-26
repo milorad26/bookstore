@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.*;
 import org.mockito.ArgumentCaptor;
 
@@ -58,6 +59,9 @@ class OrderServiceTest {
 
     @Mock
     private BulkDiscountService bulkDiscountService;
+
+    @Mock
+    private GiftCardService giftCardService;
 
     @InjectMocks
     private OrderService orderService;
@@ -117,6 +121,7 @@ class OrderServiceTest {
         ReflectionTestUtils.setField(orderService, "checkoutDeliveryFee", new BigDecimal("4.00"));
         ReflectionTestUtils.setField(orderService, "reservationMinutes", 30L);
         ReflectionTestUtils.setField(orderService, "ordersPageSize", 20);
+        lenient().when(giftCardService.matchesCode(any(Order.class), nullable(String.class))).thenReturn(true);
         lenient().when(bookRepository.findByIdForUpdate(anyLong())).thenAnswer(invocation -> {
             Long id = invocation.getArgument(0);
             if (testBook1.getId().equals(id)) return Optional.of(testBook1);

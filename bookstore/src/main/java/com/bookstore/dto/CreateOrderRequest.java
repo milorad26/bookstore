@@ -24,6 +24,7 @@ public class CreateOrderRequest {
     private String billingAddress;
     private String orderNotes;
     private String couponCode; // Optional coupon code to apply
+    private String giftCardCode; // Optional gift card code to apply
     
     @Deprecated
     private BigDecimal deliveryFee = BigDecimal.ZERO;

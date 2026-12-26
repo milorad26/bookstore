@@ -55,10 +55,6 @@ public class PaymentService {
 
     @Transactional
     public PaymentSessionResponse createCheckoutSession(Long orderId) throws StripeException {
-        if (stripeApiKey == null || stripeApiKey.isBlank()) {
-            throw new IllegalStateException("Stripe is not configured. Set STRIPE_SECRET_KEY in the backend environment and restart the application.");
-        }
-
         // Fetch order from database
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
@@ -80,6 +76,30 @@ public class PaymentService {
                 && order.getCheckoutSessionId() == null) {
             throw new IllegalStateException(
                     "This legacy order may have an active Stripe session. Wait for it to expire before creating another payment session.");
+        }
+
+        BigDecimal giftCardAmount = order.getGiftCardAmount() != null
+                ? order.getGiftCardAmount() : BigDecimal.ZERO;
+        BigDecimal amountDue = order.getTotalAmount().subtract(giftCardAmount);
+        if (amountDue.signum() < 0) {
+            throw new IllegalStateException("Gift card credit cannot exceed the order total.");
+        }
+        if (amountDue.signum() == 0) {
+            if (order.getGiftCard() == null) {
+                throw new IllegalStateException("A fully covered order must have a gift card reservation.");
+            }
+            order.setPaymentIntentId("gift-card:" + order.getGiftCard().getId());
+            order.setStatus(com.bookstore.model.OrderStatus.PAID);
+            order.setReservationExpiresAt(null);
+            Order paidOrder = orderRepository.save(order);
+            couponService.generateCouponForOrder(paidOrder);
+            sendConfirmationEmail(paidOrder);
+            log.info("Order {} was fully paid using gift card {}", orderId, order.getGiftCard().getId());
+            return new PaymentSessionResponse(
+                    null, successUrl + "?gift_card_paid=true&order_id=" + orderId, stripePublishableKey);
+        }
+        if (stripeApiKey == null || stripeApiKey.isBlank()) {
+            throw new IllegalStateException("Stripe is not configured. Set STRIPE_SECRET_KEY in the backend environment and restart the application.");
         }
 
         if (reservationMinutes < 30 || reservationMinutes > 1440) {
@@ -130,8 +150,22 @@ public class PaymentService {
                 discountMultiplier, totalDiscount, bulkDiscountAmount, couponDiscountAmount);
         }
         
-        // Add book items with proportional discount applied
-        for (OrderItem item : order.getOrderItems()) {
+        if (giftCardAmount.signum() > 0) {
+            lineItems.add(SessionCreateParams.LineItem.builder()
+                    .setQuantity(1L)
+                    .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
+                            .setCurrency("usd")
+                            .setUnitAmount(amountDue.setScale(2, RoundingMode.HALF_UP)
+                                    .movePointRight(2).longValueExact())
+                            .setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
+                                    .setName("Book order")
+                                    .setDescription("Order total after gift card credit")
+                                    .build())
+                            .build())
+                    .build());
+        } else {
+            // Add book items with proportional discount applied
+            for (OrderItem item : order.getOrderItems()) {
             BigDecimal itemTotal = item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
             booksTotal = booksTotal.add(itemTotal);
             
@@ -156,13 +190,13 @@ public class PaymentService {
                     .setQuantity(item.getQuantity().longValue())
                     .build();
             
-            lineItems.add(lineItem);
-        }
+                lineItems.add(lineItem);
+            }
         
         // Calculate delivery fee from original amounts
         BigDecimal deliveryFee = originalTotal.subtract(booksTotal);
         
-        if (deliveryFee.compareTo(BigDecimal.ZERO) > 0) {
+        if (giftCardAmount.signum() == 0 && deliveryFee.compareTo(BigDecimal.ZERO) > 0) {
             // Apply discount to delivery fee as well
             BigDecimal discountedDeliveryFee = deliveryFee.multiply(discountMultiplier);
             
@@ -206,6 +240,7 @@ public class PaymentService {
             lineItems.add(deliveryLineItem);
             log.info("Added delivery fee to checkout session: ${} (original: ${})", 
                 discountedDeliveryFee, deliveryFee);
+        }
         }
 
         // Create Stripe Checkout Session
@@ -367,6 +402,12 @@ public class PaymentService {
             long deliveryCents = deliveryFee.multiply(discountMultiplier)
                     .setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
             totalCents = Math.addExact(totalCents, deliveryCents);
+        }
+        BigDecimal giftCardAmount = order.getGiftCardAmount() != null
+                ? order.getGiftCardAmount() : BigDecimal.ZERO;
+        if (giftCardAmount.signum() > 0) {
+            return order.getTotalAmount().subtract(giftCardAmount)
+                    .setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact();
         }
         return totalCents;
     }

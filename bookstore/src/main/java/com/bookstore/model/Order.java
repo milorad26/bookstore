@@ -66,6 +66,13 @@ public class Order {
     @Column(name = "bulk_discount_amount", precision = 10, scale = 2)
     private BigDecimal bulkDiscountAmount = BigDecimal.ZERO;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "gift_card_id")
+    private GiftCard giftCard;
+
+    @Column(name = "gift_card_amount", precision = 10, scale = 2)
+    private BigDecimal giftCardAmount = BigDecimal.ZERO;
+
     @Column(name = "confirmation_email_sent")
     private Boolean confirmationEmailSent = false;
 

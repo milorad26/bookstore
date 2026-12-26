@@ -59,6 +59,9 @@
               <button @click="logout" class="btn btn-outline-light nav-link">{{ t('nav.logout') }}</button>
             </li>
             <li class="nav-item">
+              <router-link to="/gift-cards" class="nav-link">{{ t('nav.giftCards') }}</router-link>
+            </li>
+            <li class="nav-item">
               <button type="button" class="btn btn-link nav-link" @click="showContactModal = true">
                 {{ t('nav.contact') }}
               </button>

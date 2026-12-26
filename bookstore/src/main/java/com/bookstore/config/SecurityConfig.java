@@ -111,6 +111,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/payments/config").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/payments/success").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/payments/create-checkout-session/**").authenticated()
+                .requestMatchers("/api/gift-cards/**").permitAll()
                 
                 // Books endpoints - Role-based access control
                 // Public GET endpoints - no authentication required for browsing

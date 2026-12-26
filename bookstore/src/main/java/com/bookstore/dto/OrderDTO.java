@@ -36,6 +36,7 @@ public class OrderDTO {
     private String appliedCouponCode;
     private BigDecimal discountAmount;
     private BigDecimal bulkDiscountAmount;
+    private BigDecimal giftCardAmount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

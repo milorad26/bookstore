@@ -111,6 +111,39 @@
             @coupon-removed="onCouponRemoved"
           />
 
+          <div class="card shadow-sm mb-4">
+            <div class="card-body">
+              <label for="gift-card-code" class="form-label fw-semibold">
+                <i class="bi bi-gift me-1"></i>{{ t('giftCards.redeemAtCheckout') }}
+              </label>
+              <div class="input-group">
+                <input
+                  id="gift-card-code"
+                  v-model.trim="giftCardCode"
+                  class="form-control"
+                  maxlength="80"
+                  :placeholder="t('giftCards.codePlaceholder')"
+                  :disabled="Boolean(appliedGiftCard)"
+                />
+                <button
+                  v-if="!appliedGiftCard"
+                  type="button"
+                  class="btn btn-outline-primary"
+                  :disabled="isValidatingGiftCard || !giftCardCode.trim()"
+                  @click="validateGiftCard"
+                >
+                  {{ isValidatingGiftCard ? t('giftCards.validating') : t('giftCards.applyCode') }}
+                </button>
+                <button v-else type="button" class="btn btn-outline-secondary" @click="removeGiftCard">
+                  {{ t('giftCards.removeCode') }}
+                </button>
+              </div>
+              <p v-if="appliedGiftCard" class="small text-success mt-2 mb-0">
+                {{ t('giftCards.balanceAvailable', { amount: formatPrice(appliedGiftCard.balance) }) }}
+              </p>
+            </div>
+          </div>
+
           <!-- Bulk Discount Progress -->
           <BulkDiscountProgress
             v-if="activeDiscountRules.length > 0"
@@ -180,6 +213,11 @@
               <span>{{ t('checkout.summary.discount') }}:</span>
               <span>-${{ formatPrice(displayCouponDiscount) }}</span>
             </div>
+
+            <div v-if="displayGiftCardCredit > 0" class="d-flex justify-content-between mb-3 text-success">
+              <span>{{ t('giftCards.giftCardCredit') }}:</span>
+              <span>-${{ formatPrice(displayGiftCardCredit) }}</span>
+            </div>
             
             <hr class="mb-3">
             
@@ -202,6 +240,7 @@ import { useCartStore } from '../stores/cartStore'
 import { useAuthStore } from '../stores/authStore'
 import { orderService } from '../services/orderService'
 import { paymentService } from '../services/paymentService'
+import { giftCardService } from '../services/giftCardService'
 import bulkDiscountService from '../services/bulkDiscountService'
 import Alert from '../components/Alert.vue'
 import CouponSelector from '../components/CouponSelector.vue'
@@ -217,6 +256,9 @@ const billingAddress = ref('')
 const sameAsShipping = ref(true)
 const orderNotes = ref('')
 const selectedCoupon = ref(null)
+const giftCardCode = ref('')
+const appliedGiftCard = ref(null)
+const isValidatingGiftCard = ref(false)
 const isSubmitting = ref(false)
 const showAlert = ref(false)
 const alertMessage = ref('')
@@ -262,6 +304,11 @@ watch(selectedCoupon, () => {
   serverCalculatedOrder.value = null
 })
 
+watch(giftCardCode, () => {
+  appliedGiftCard.value = null
+  serverCalculatedOrder.value = null
+})
+
 const finalTotal = computed(() => {
   let total = cartStore.totalAmount
   
@@ -284,8 +331,8 @@ const finalTotal = computed(() => {
 })
 
 const displayTotal = computed(() => serverCalculatedOrder.value
-  ? Number(serverCalculatedOrder.value.totalAmount)
-  : finalTotal.value)
+  ? Math.max(0, Number(serverCalculatedOrder.value.totalAmount) - Number(serverCalculatedOrder.value.giftCardAmount || 0))
+  : Math.max(0, finalTotal.value - displayGiftCardCredit.value))
 
 const displayDeliveryFee = computed(() => serverCalculatedOrder.value
   ? Number(serverCalculatedOrder.value.deliveryFee)
@@ -298,6 +345,12 @@ const displayBulkDiscount = computed(() => serverCalculatedOrder.value
 const displayCouponDiscount = computed(() => serverCalculatedOrder.value
   ? Number(serverCalculatedOrder.value.discountAmount || 0)
   : Number(selectedCoupon.value?.value || 0))
+
+const displayGiftCardCredit = computed(() => {
+  if (serverCalculatedOrder.value) return Number(serverCalculatedOrder.value.giftCardAmount || 0)
+  if (!appliedGiftCard.value) return 0
+  return Math.min(Number(appliedGiftCard.value.balance), Math.max(0, finalTotal.value - 0.5))
+})
 
 const formatPrice = (price) => {
   return parseFloat(price).toFixed(2)
@@ -325,6 +378,24 @@ const onCouponRemoved = () => {
   selectedCoupon.value = null
 }
 
+const validateGiftCard = async () => {
+  isValidatingGiftCard.value = true
+  try {
+    appliedGiftCard.value = await giftCardService.validateCode(giftCardCode.value.trim())
+    showSuccess(t('giftCards.codeApplied'))
+  } catch (error) {
+    appliedGiftCard.value = null
+    showError(error.message || t('giftCards.invalidCode'))
+  } finally {
+    isValidatingGiftCard.value = false
+  }
+}
+
+const removeGiftCard = () => {
+  giftCardCode.value = ''
+  appliedGiftCard.value = null
+}
+
 const submitOrder = async () => {
   if (!authStore.isAuthenticated) {
     showError(t('checkout.loginRequired'))
@@ -350,7 +421,8 @@ const submitOrder = async () => {
         ? shippingAddress.value.trim() 
         : billingAddress.value.trim(),
       orderNotes: orderNotes.value.trim() || null,
-      couponCode: selectedCoupon.value ? selectedCoupon.value.code : null
+      couponCode: selectedCoupon.value ? selectedCoupon.value.code : null,
+      giftCardCode: appliedGiftCard.value ? giftCardCode.value.trim() : null
     }
 
     const createdOrder = await orderService.createOrder(orderData)
