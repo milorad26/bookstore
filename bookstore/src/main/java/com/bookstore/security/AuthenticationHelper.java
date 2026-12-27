@@ -32,9 +32,9 @@ public class AuthenticationHelper {
             return userId;
         }
         
-        // Fallback: extract from token directly
+        // Fallback: only validated access tokens may supply a user ID
         String jwt = extractJwtFromRequest(request);
-        if (jwt != null) {
+        if (jwt != null && jwtUtil.isAccessToken(jwt)) {
             return jwtUtil.extractUserId(jwt);
         }
         

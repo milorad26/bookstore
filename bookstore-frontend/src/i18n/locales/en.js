@@ -107,6 +107,7 @@ export default {
     recipientName: 'Recipient name (optional)',
     message: 'Personal message (optional)',
     deliveryNote: 'Gift cards are delivered by email after Stripe confirms payment. Balances do not expire.',
+    loginRequired: 'You need to be logged in to buy a gift card. Please log in first.',
     buyButton: 'Buy ${amount} gift card',
     redirecting: 'Opening secure checkout...',
     paymentSuccess: 'Payment confirmed. The gift card has been emailed to the recipient.',

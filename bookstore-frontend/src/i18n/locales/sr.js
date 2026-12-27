@@ -107,6 +107,7 @@ export default {
     recipientName: 'Ime primaoca (opciono)',
     message: 'Lična poruka (opciono)',
     deliveryNote: 'Poklon-kartica se šalje imejlom nakon potvrde uplate putem Stripe-a. Stanje ne ističe.',
+    loginRequired: 'Morate biti prijavljeni da biste kupili poklon-karticu. Prvo se prijavite.',
     buyButton: 'Kupi poklon-karticu od ${amount}',
     redirecting: 'Otvaranje bezbednog plaćanja...',
     paymentSuccess: 'Uplata je potvrđena. Poklon-kartica je poslata primaocu imejlom.',
