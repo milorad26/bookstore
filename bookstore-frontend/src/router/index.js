@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
+import { setPostLoginRedirect } from '../utils/loginRedirect'
 
 const routes = [
   {
@@ -127,6 +128,10 @@ router.beforeEach((to, from, next) => {
   } else if ((to.name === 'Login' || to.name === 'Register') && authStore.isAuthenticated) {
     const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : '/'
     next(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
+  } else if (to.name === 'Login' && typeof to.query.redirect === 'string') {
+    // Accept legacy ?redirect=... links without showing the query in the URL.
+    setPostLoginRedirect(to.query.redirect)
+    next({ name: 'Login', query: {} })
   } else {
     next()
   }
