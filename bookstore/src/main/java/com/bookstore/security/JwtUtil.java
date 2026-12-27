@@ -76,9 +76,6 @@ public class JwtUtil {
                 .getPayload();
     }
 
-    private Boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
 
     public String generateToken(String username, Long userId) {
         return generateToken(username, userId, new Date(System.currentTimeMillis() + expiration));

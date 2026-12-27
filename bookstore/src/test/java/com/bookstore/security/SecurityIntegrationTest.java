@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Date;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:security-integration;DB_CLOSE_DELAY=-1",
         "jwt.secret=integration-test-signing-key-at-least-32-bytes-long",
-        "app.cors.allowed-origins=http://localhost:5173"
+        "app.cors.allowed-origins=http://localhost:5173",
+        "stripe.webhook-secret=whsec_integration_test_secret"
 })
 @AutoConfigureMockMvc
 class SecurityIntegrationTest {
@@ -147,5 +149,68 @@ class SecurityIntegrationTest {
                 Integer.class, token);
         assertTrue(storedRows != null && storedRows > 0,
                 "The revocation store should contain a token digest, never the raw token");
+    }
+
+    @Test
+    void giftCardPurchaseRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/gift-cards/purchases")
+                        .contentType("application/json")
+                        .content("{\"amount\":25.00,\"recipientEmail\":\"gift@example.com\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Authentication required"));
+    }
+
+    @Test
+    void nonAccessTokenCannotAuthenticateGiftCardPurchase() throws Exception {
+        List<String> nonAccessTokens = List.of(
+                jwtUtil.generateRefreshToken(42L),
+                jwtUtil.generateMfaToken(42L),
+                jwtUtil.generatePasswordResetToken(42L, "$2a$10$encoded-password-hash"));
+
+        for (String token : nonAccessTokens) {
+            mockMvc.perform(post("/api/gift-cards/purchases")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType("application/json")
+                            .content("{\"amount\":25.00,\"recipientEmail\":\"gift@example.com\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Authentication required"));
+        }
+    }
+
+    @Test
+    void giftCardPurchaseAllowsAuthenticatedUserToReachService() throws Exception {
+        User user = new User();
+        user.setUsername("giftcard-user-" + System.nanoTime());
+        user.setPassword("encoded-password");
+        user.setFirstName("Gift");
+        user.setLastName("User");
+        User savedUser = userRepository.save(user);
+        String accessToken = jwtUtil.generateToken(savedUser.getUsername(), savedUser.getId());
+
+        // An unsupported amount is rejected by the service before any Stripe call is made.
+        mockMvc.perform(post("/api/gift-cards/purchases")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType("application/json")
+                        .content("{\"amount\":12.34,\"recipientEmail\":\"gift@example.com\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("available gift card amounts")));
+    }
+
+    @Test
+    void giftCardValidationIsPublicButRejectsUnknownCode() throws Exception {
+        mockMvc.perform(post("/api/gift-cards/validate")
+                        .contentType("application/json")
+                        .content("{\"code\":\"BOOK-0000-0000-0000-0000-0000-0000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Gift card code is invalid."));
+    }
+
+    @Test
+    void giftCardWebhookIsPublicButRequiresValidStripeSignature() throws Exception {
+        mockMvc.perform(post("/api/gift-cards/webhook")
+                        .contentType("application/json")
+                        .header("Stripe-Signature", "invalid")
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

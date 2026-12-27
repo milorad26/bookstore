@@ -20,7 +20,27 @@
     </div>
     <div v-if="formError" class="alert alert-danger" role="alert">{{ formError }}</div>
 
-    <form class="card shadow-sm gift-card-form" @submit.prevent="purchaseGiftCard">
+    <div
+      v-if="!authStore.isAuthenticated"
+      class="alert alert-info d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+      role="status"
+    >
+      <div>
+        <i class="bi bi-info-circle me-2"></i>{{ t('giftCards.loginRequired') }}
+      </div>
+      <router-link
+        :to="{ name: 'Login', query: { redirect: '/gift-cards' } }"
+        class="btn btn-primary flex-shrink-0"
+      >
+        <i class="bi bi-box-arrow-in-right me-1"></i>{{ t('nav.login') }}
+      </router-link>
+    </div>
+
+    <form
+      v-else
+      class="card shadow-sm gift-card-form"
+      @submit.prevent="purchaseGiftCard"
+    >
       <div class="card-body">
         <h2 class="h4 mb-3">{{ t('giftCards.chooseAmount') }}</h2>
         <div class="row g-2 mb-4">
@@ -108,7 +128,7 @@ const wasCancelled = computed(() => route.query.cancelled === 'true')
 const purchaseGiftCard = async () => {
   formError.value = ''
   if (!authStore.isAuthenticated) {
-    router.push({ name: 'Login', query: { redirect: '/gift-cards' } })
+    formError.value = t('giftCards.loginRequired')
     return
   }
 
