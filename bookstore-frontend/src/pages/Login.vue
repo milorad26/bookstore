@@ -253,18 +253,18 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '../stores/authStore'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { authService } from '../services/authService'
 import { userService } from '../services/userService'
 import { verifyMfaLogin } from '../services/mfaService'
 import { validateField } from '../utils/validators'
+import { consumePostLoginRedirect } from '../utils/loginRedirect'
 import Alert from '../components/Alert.vue'
 import FormField from '../components/FormField.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
-const route = useRoute()
 const { t } = useI18n()
 
 const form = ref({
@@ -381,11 +381,7 @@ const handleLogin = async () => {
       // Don't redirect - wait for user to make a choice
     } else {
       showSuccess(t('messages.loginSuccess'))
-      const redirect = typeof route.query.redirect === 'string'
-        && route.query.redirect.startsWith('/')
-        && !route.query.redirect.startsWith('//')
-        ? route.query.redirect
-        : '/'
+      const redirect = consumePostLoginRedirect()
       setTimeout(() => router.push(redirect), 1000)
     }
   } catch (error) {
@@ -497,7 +493,7 @@ const handleMfaVerification = async () => {
     // Close MFA modal and show success
     closeMfaVerification()
     showSuccess(t('login.mfa.success'))
-    setTimeout(() => router.push('/'), 1000)
+    setTimeout(() => router.push(consumePostLoginRedirect()), 1000)
   } catch (error) {
     mfaAlertMessage.value = error.message || t('login.mfa.failed')
     mfaAlertType.value = 'danger'
@@ -511,7 +507,7 @@ const handleMfaVerification = async () => {
 const dismissMfaPrompt = () => {
   showMfaPrompt.value = false
   showSuccess(t('messages.loginSuccess'))
-  setTimeout(() => router.push('/'), 500)
+  setTimeout(() => router.push(consumePostLoginRedirect()), 500)
 }
 
 const setupMfaNow = () => {

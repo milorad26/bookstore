@@ -28,12 +28,13 @@
       <div>
         <i class="bi bi-info-circle me-2"></i>{{ t('giftCards.loginRequired') }}
       </div>
-      <router-link
-        :to="{ name: 'Login', query: { redirect: '/gift-cards' } }"
+      <button
+        type="button"
         class="btn btn-primary flex-shrink-0"
+        @click="goToLogin"
       >
         <i class="bi bi-box-arrow-in-right me-1"></i>{{ t('nav.login') }}
-      </router-link>
+      </button>
     </div>
 
     <form
@@ -108,6 +109,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/authStore'
 import { giftCardService } from '../services/giftCardService'
 import { localizedError } from '../utils/localizedError'
+import { setPostLoginRedirect } from '../utils/loginRedirect'
 
 const route = useRoute()
 const router = useRouter()
@@ -124,6 +126,11 @@ const paymentStatus = ref('')
 const paymentError = ref('')
 const formError = ref('')
 const wasCancelled = computed(() => route.query.cancelled === 'true')
+
+const goToLogin = () => {
+  setPostLoginRedirect('/gift-cards')
+  router.push({ name: 'Login' })
+}
 
 const purchaseGiftCard = async () => {
   formError.value = ''
