@@ -673,16 +673,6 @@ const showSuccess = (message) => {
 }
 
 const addToCart = (book) => {
-  // Check if user is logged in
-  if (!authStore.isAuthenticated) {
-    showError(t('messages.loginRequired'))
-    setTimeout(() => {
-      router.push('/auth/login')
-    }, 2000)
-    return
-  }
-
-  // Add to cart
   const result = cartStore.addToCart(book)
   if (!result.success) {
     showError(t('cart.stockLimit', { stock: result.availableStock, title: book.title }))

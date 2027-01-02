@@ -138,6 +138,10 @@
                 {{ t('cart.checkout') }}
                 <i class="bi bi-arrow-right"></i>
               </button>
+
+              <p v-if="!authStore.isAuthenticated" class="text-muted text-center small mt-3 mb-0">
+                {{ t('cart.signInAtCheckout') }}
+              </p>
               
               <p class="text-muted text-center small mt-3 mb-0">
                 <i class="bi bi-shield-check"></i> {{ t('cart.secureCheckout') }}
@@ -155,12 +159,14 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useCartStore } from '../stores/cartStore'
+import { useAuthStore } from '../stores/authStore'
 import Alert from '../components/Alert.vue'
 import BulkDiscountProgress from '../components/BulkDiscountProgress.vue'
 import bulkDiscountService from '../services/bulkDiscountService'
 
 const router = useRouter()
 const cartStore = useCartStore()
+const authStore = useAuthStore()
 const { t } = useI18n()
 
 const showAlert = ref(false)

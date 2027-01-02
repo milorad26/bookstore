@@ -142,6 +142,7 @@ export default {
     clearCart: 'Clear Cart',
     checkout: 'Proceed to Checkout',
     secureCheckout: 'Secure checkout',
+    signInAtCheckout: 'Sign in will be required to continue. Your cart will be kept.',
     confirmRemove: 'Remove "{title}" from cart?',
     itemRemoved: 'Item removed from cart',
     stockLimit: 'Stock limit for "{title}": only {stock} available.',

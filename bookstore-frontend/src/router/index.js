@@ -31,7 +31,7 @@ const routes = [
     path: '/cart',
     name: 'Cart',
     component: () => import('../pages/Cart.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: false }
   },
   {
     path: '/checkout',
@@ -110,7 +110,7 @@ router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
   
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    next('/auth/login')
+    next({ name: 'Login', query: { redirect: to.fullPath } })
   } else if (to.meta.requiresAdminRole) {
     if (authStore.user?.userType !== 'ADMIN') {
       next('/profile')
