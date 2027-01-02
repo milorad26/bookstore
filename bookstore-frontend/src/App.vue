@@ -6,7 +6,7 @@
           <i class="bi bi-book"></i> {{ t('nav.virtualBookstore') }}
         </router-link>
         <router-link
-          v-if="isMobileNavbar && authStore.isAuthenticated && cartStore.totalItems > 0"
+          v-if="isMobileNavbar"
           to="/cart"
           class="app-mobile-cart nav-link position-relative"
           :aria-label="`${t('cart.title')}, ${cartStore.totalItems}`"
@@ -28,8 +28,7 @@
         </button>
         <div id="navbarNav" class="collapse navbar-collapse" :class="{ show: mobileNavExpanded }">
           <ul class="navbar-nav ms-auto">
-            <!-- Cart Icon (only visible when authenticated) -->
-            <li class="nav-item" v-if="authStore.isAuthenticated && !isMobileNavbar">
+            <li class="nav-item" v-if="!isMobileNavbar">
               <router-link to="/cart" class="nav-link position-relative">
                 <i class="bi bi-cart3" style="font-size: 1.2rem;"></i>
                 <span 

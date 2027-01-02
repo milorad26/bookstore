@@ -206,14 +206,6 @@ const handleImageError = (event) => {
 }
 
 const addToCart = () => {
-  if (!authStore.isAuthenticated) {
-    displayAlert(t('messages.loginRequired'), 'danger')
-    setTimeout(() => {
-      router.push('/auth/login')
-    }, 2000)
-    return
-  }
-
   const result = cartStore.addToCart(book.value)
   if (!result.success) {
     displayAlert(t('cart.stockLimit', { stock: result.availableStock, title: book.value.title }), 'danger')

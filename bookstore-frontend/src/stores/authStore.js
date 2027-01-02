@@ -1,14 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { useCartStore } from './cartStore'
-import { isTokenExpired } from '../utils/jwt'
+import { useCartStore } from './cartStore.js'
+import { isTokenExpired } from '../utils/jwt.js'
 
 const SESSION_TIMEOUT_MS = 15 * 60 * 1000
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll']
 const LAST_ACTIVITY_KEY = 'authLastActivityAt'
 const REFRESH_INTERVAL_MS = 60 * 1000
 const REFRESH_DEBOUNCE_MS = 5 * 1000
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
+const API_BASE_URL = import.meta.env?.VITE_API_URL || '/api'
 
 let refreshRequest = null
 
@@ -145,7 +145,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   const setAuth = (authToken, userData) => {
     sessionGeneration++
-    useCartStore().clearCart()
+    if (token.value && user.value?.id && userData?.id && user.value.id !== userData.id) {
+      useCartStore().clearCart()
+    }
     token.value = authToken
     user.value = userData
     localStorage.setItem('authToken', authToken)

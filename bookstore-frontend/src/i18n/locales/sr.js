@@ -142,6 +142,7 @@ export default {
     clearCart: 'Isprazni Korpu',
     checkout: 'Nastavi na Plaćanje',
     secureCheckout: 'Sigurna naplata',
+    signInAtCheckout: 'Za nastavak će biti potrebna prijava. Sadržaj korpe će biti sačuvan.',
     confirmRemove: 'Ukloniti "{title}" iz korpe?',
     itemRemoved: 'Stavka uklonjena iz korpe',
     stockLimit: 'Ograničenje zaliha za knjigu „{title}“: dostupna količina je {stock}.',
