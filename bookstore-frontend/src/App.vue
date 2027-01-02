@@ -9,10 +9,13 @@
           v-if="isMobileNavbar"
           to="/cart"
           class="app-mobile-cart nav-link position-relative"
-          :aria-label="`${t('cart.title')}, ${cartStore.totalItems}`"
+          :aria-label="cartStore.totalItems > 0 ? `${t('cart.title')}, ${cartStore.totalItems}` : t('cart.title')"
         >
           <i class="bi bi-cart3" aria-hidden="true"></i>
-          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+          <span
+            v-if="cartStore.totalItems > 0"
+            class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+          >
             {{ cartStore.totalItems }}
           </span>
         </router-link>
